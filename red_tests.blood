@@ -1,0 +1,73 @@
+namespace lmk.red
+
+/// A dark picture of 200 by 120 dots whose corner is at (1000, 500), with red boxes on it.
+fn page(boxes: Vec<(i64, i64, i64, i64)>) -> Photo {
+    let p = Photo { l: 1000, t: 500, w: 200, h: 120, dots: std.Vec.filled<u32>(200 * 120, 0xFF202020) }
+    for b in boxes { for y in b.1..b.3 { for x in b.0..b.2 { p.dots[(y * 200 + x).to_u64()] = 0xFFFF0033 } } }
+    p
+}
+
+test "knows blood when he sees it" {
+    // The reds of some well-known signs, and the red line under a mistake.
+    for dot in [0xFFFF0033u32, 0xFFE50914, 0xFFEA4335, 0xFFF44747, 0xFFA80000] { assert bloody(dot) }
+    // Orange, pink, brown, white, black, and what he covers himself.
+    for dot in [0xFFFF8A1Fu32, 0xFFFFB6C1, 0xFF8B5A2B, 0xFFFFFFFF, 0xFF000000, 0] { assert !bloody(dot) }
+}
+
+test "what is left can't burn him" {
+    for dot in [0xFFFF0000u32, 0xFFFF0033, 0xFFE50914, 0xFFEA4335] { assert lmk.light.glare(pale(dot)) == 0; assert !bloody(pale(dot)) }
+    // A soft edge on a white page stays bright.
+    assert ((pale(0xFFFFF0F0) >> 8) & 255) > 230
+}
+
+test "finds the nearest red thing and leaves the others alone" {
+    let p = page([(20, 40, 60, 70), (140, 40, 180, 70)])
+    if find(p, 8, 1150, 560, 100) is .Some(c) {
+        assert c.l <= 1140 && c.l > 1130 && c.r >= 1180 && c.r < 1190
+        assert c.t <= 540 && c.b >= 570
+        let all = c.picture(1.0, 0.0, 4)
+        assert all.dots[50 * 200 + 160] == pale(0xFFFF0033)
+        assert all.dots[50 * 200 + 40] == 0
+    } else { assert false }
+}
+
+test "letters that stand close together are one drink" {
+    let p = page([(40, 50, 52, 70), (62, 50, 74, 70), (84, 50, 96, 70)])
+    if find(p, 8, 1000, 500, 100) is .Some(c) { assert c.l <= 1040; assert c.r >= 1096 } else { assert false }
+}
+
+test "one red dot is not worth it" {
+    assert find(page([(100, 60, 106, 66)]), 8, 1100, 560, 192) is .None
+    assert find(page([]), 8, 1100, 560, 192) is .None
+    assert find(Photo {}, 8, 0, 0, 192) is .None
+    // But he finds the large thing behind the small one.
+    if find(page([(100, 60, 106, 66), (20, 20, 60, 60)]), 8, 1100, 560, 192) is .Some(c) { assert c.r <= 1070 } else { assert false }
+}
+
+test "empties it from the top" {
+    if find(page([(40, 20, 100, 100)]), 8, 1070, 560, 192) is .Some(c) {
+        let full = c.picture(0.0, 1.0, 4)
+        for d in full.dots { assert d == 0 }
+        let half = c.picture(0.5, 1.0, 4)
+        assert half.dots[30 * 200 + 70] == pale(0xFFFF0033)
+        assert half.dots[90 * 200 + 70] == 0
+        // Around the red thing nothing changes.
+        let empty = c.picture(1.0, 1.0, 4)
+        assert empty.dots[95 * 200 + 70] == pale(0xFFFF0033)
+        assert empty.dots[30 * 200 + 20] == 0
+    } else { assert false }
+}
+
+test "notices when the page moves under him" {
+    let p = page([(40, 20, 100, 100)])
+    if find(p, 8, 1070, 560, 192) is .Some(c) {
+        assert !c.moved(p)
+        // He covers a part of it now.
+        let hidden = p.clone()
+        for i in 0..6000u64 { hidden.dots[i] = 0 }
+        assert !c.moved(hidden)
+        let other = p.clone()
+        for i in 0..other.dots.len() { if i % 3 != 0 { other.dots[i] = 0xFFFFFFFF } }
+        assert c.moved(other)
+    } else { assert false }
+}

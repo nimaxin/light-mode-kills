@@ -6,8 +6,8 @@ namespace lmk.hands
 const QUIET: f64 = 25.0
 
 pub struct Hands {
-    /// When Windows last saw you use something, and how often that was since the mouse moved.
-    tick: u32 = 0, used: u64 = 0
+    /// When Windows last saw you use something, and when that first happened since the mouse moved.
+    tick: u32 = 0, used: Option<f64> = .None
     worked: f64 = -99.0
     /// A button went down on him and is still down.
     on_him: bool = false
@@ -36,11 +36,10 @@ pub fn Swing.turned(mut s: Swing, now: f64, at: f64, least: f64) -> bool {
 
 /// Looks at your hands. `moved` is about the mouse, and `button` says whether one of its buttons is down.
 pub fn Hands.watch(mut h: Hands, now: f64, moved: bool, tick: u32, button: bool) {
-    if moved { h.used = 0 }
+    if moved { h.used = .None }
     else if tick != h.tick {
-        // Once can be a mouse that hardly moves. Twice is the keyboard or the wheel.
-        h.used += 1
-        if h.used > 1 { h.worked = now }
+        // A mouse that slows down or turns around does this for a moment. Keys and the wheel do it longer.
+        if h.used is .Some(first) { if now - first > 0.15 { h.worked = now } } else { h.used = .Some(now) }
     }
     h.tick = tick
     // A click on something else is work too, but a click on him is not.
@@ -48,7 +47,7 @@ pub fn Hands.watch(mut h: Hands, now: f64, moved: bool, tick: u32, button: bool)
 }
 
 /// You press or release a button on him, so now you want to play.
-pub fn Hands.touch(mut h: Hands, down: bool) { h.on_him = down; h.used = 0; h.worked = -99.0 }
+pub fn Hands.touch(mut h: Hands, down: bool) { h.on_him = down; h.used = .None; h.worked = -99.0 }
 
 /// Whether you wiggle the mouse beside him, like in front of a cat. `least` is how far it has to go.
 pub fn Hands.teases(mut h: Hands, now: f64, x: f64, least: f64) -> bool {

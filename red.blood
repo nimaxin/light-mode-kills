@@ -1,0 +1,124 @@
+/// Something red on the screen, and how he empties it like a glass.
+namespace lmk.red
+
+/// A picture of a small part of the screen. A dot is 0 where he is in front of it himself.
+pub struct Photo { l: i64 = 0, t: i64 = 0, w: i64 = 0, h: i64 = 0, dots: Vec<u32> = [] }
+
+/// A red thing: the squares of the photo that belong to it, and its edges on the screen.
+pub struct Cup { photo: Photo, cell: i64, cols: i64, mine: Vec<bool>, l: i64, t: i64, r: i64, b: i64 }
+
+/// How much more red than anything else is in a colour.
+fn redness(dot: u32) -> i64 { ((dot >> 16) & 255).to_i64() - other(dot) }
+fn other(dot: u32) -> i64 { std.num.max((dot >> 8) & 255, dot & 255).to_i64() }
+
+/// Whether a colour looks like blood. Orange, pink and brown don't.
+pub fn bloody(dot: u32) -> bool {
+    let red = ((dot >> 16) & 255).to_i64()
+    dot != 0 && red >= 120 && redness(dot) >= 90 && ((dot >> 8) & 255).to_i64() * 100 <= red * 42 && (dot & 255).to_i64() * 100 <= red * 50
+}
+
+/// The same colour without blood. It is a little less than white, so that it can't burn him.
+pub fn pale(dot: u32) -> u32 {
+    let lost = redness(dot)
+    let grey = other(dot) + lost / 2
+    0xFF000000 | (grey.to_u32() << 16) | ((grey - lost * 9 / 255).to_u32() << 8) | grey.to_u32()
+}
+
+/// The red thing that is nearest to a place on the screen, if it has at least this many red dots.
+/// Squares of `cell` dots with a small gap between them belong together, like the letters of a word.
+pub fn find(photo: Photo, cell: i64, x: i64, y: i64, least: i64) -> Option<Cup> {
+    let cols = (photo.w + cell - 1) / cell
+    let rows = (photo.h + cell - 1) / cell
+    if cols * rows == 0 { return .None }
+    let red = std.Vec.filled<i64>((cols * rows).to_u64(), 0)
+    for i in 0..photo.dots.len() {
+        if bloody(photo.dots[i]) { red[(i.to_i64() / photo.w / cell * cols + i.to_i64() % photo.w / cell).to_u64()] += 1 }
+    }
+    // A square counts when an eighth of it is red. Squares that were looked at become 0.
+    for i in 0..red.len() { if red[i] * 8 < cell * cell { red[i] = 0 } }
+    for _ in 0..red.len() {
+        let near: i64 = 1 << 60
+        let first = red.len()
+        for i in 0..red.len() {
+            if red[i] == 0 { continue }
+            let dx = photo.l + i.to_i64() % cols * cell + cell / 2 - x
+            let dy = photo.t + i.to_i64() / cols * cell + cell / 2 - y
+            if dx * dx + dy * dy < near { near = dx * dx + dy * dy; first = i }
+        }
+        if first == red.len() { return .None }
+        let mine = std.Vec.filled<bool>(red.len(), false)
+        let todo: Vec<u64> = [first]
+        let sum = red[first]
+        red[first] = 0
+        let done: u64 = 0
+        while done < todo.len() {
+            let i = todo[done].to_i64()
+            done += 1
+            for row in std.num.max(i / cols - 2, 0)..std.num.min(i / cols + 3, rows) {
+                for col in std.num.max(i % cols - 2, 0)..std.num.min(i % cols + 3, cols) {
+                    let k = (row * cols + col).to_u64()
+                    if red[k] > 0 { sum += red[k]; red[k] = 0; todo.push(k) }
+                }
+            }
+        }
+        if sum < least { continue }
+        let l = cols
+        let t = rows
+        let r: i64 = 0
+        let b: i64 = 0
+        for k in todo {
+            let col = k.to_i64() % cols
+            let row = k.to_i64() / cols
+            l = std.num.min(l, col)
+            t = std.num.min(t, row)
+            r = std.num.max(r, col + 1)
+            b = std.num.max(b, row + 1)
+            // Soft edges reach a little further.
+            for y in std.num.max(row - 1, 0)..std.num.min(row + 2, rows) { for x in std.num.max(col - 1, 0)..std.num.min(col + 2, cols) { mine[(y * cols + x).to_u64()] = true } }
+        }
+        return .Some(Cup {
+            cell, cols, mine
+            l: photo.l + l * cell, t: photo.t + t * cell, r: std.num.min(photo.l + r * cell, photo.l + photo.w), b: std.num.min(photo.t + b * cell, photo.t + photo.h)
+            photo: photo.clone()
+        })
+    }
+    .None
+}
+
+fn Cup.has(c: Cup, x: i64, y: i64) -> bool { c.mine[(y / c.cell * c.cols + x / c.cell).to_u64()] }
+
+/// What covers the red thing after he drank a part of it. `gone` goes from 0 to 1, and the rest
+/// moves a little like something in a glass. The picture is as large as the photo.
+pub fn Cup.picture(c: Cup, gone: f64, now: f64, z: i64) -> lmk.paint.Canvas {
+    let out = lmk.paint.Canvas.new(c.photo.w, c.photo.h)
+    let high = (c.b - c.t + 6 * z).to_f64()
+    for col in 0..(c.photo.w + z - 1) / z {
+        let wave = std.f64.sin(col.to_f64() * 0.7 + now * 7.0) * 1.3 * z.to_f64()
+        let line = std.num.min(((c.t - c.photo.t - 3 * z).to_f64() + gone * high + wave).to_i64() / z * z, c.photo.h)
+        for y in 0..std.num.max(line, 0) {
+            for x in col * z..std.num.min(col * z + z, c.photo.w) {
+                let dot = c.photo.dots[(y * c.photo.w + x).to_u64()]
+                if dot != 0 && redness(dot) >= 14 && c.has(x, y) { out.dots[(y * c.photo.w + x).to_u64()] = pale(dot) }
+            }
+        }
+    }
+    out
+}
+
+/// Whether the screen around the red thing is no longer the same, for example because you scrolled.
+pub fn Cup.moved(c: Cup, now: Photo) -> bool {
+    if now.l != c.photo.l || now.t != c.photo.t || now.dots.len() != c.photo.dots.len() { return true }
+    let known: u64 = 0
+    let other: u64 = 0
+    for i in 0..now.dots.len() / 7 {
+        let old = c.photo.dots[i * 7]
+        let new = now.dots[i * 7]
+        if old == 0 || new == 0 || c.has((i * 7).to_i64() % now.w, (i * 7).to_i64() / now.w) { continue }
+        known += 1
+        for shift in [0u32, 8, 16] {
+            let by = ((old >> shift) & 255).to_i64() - ((new >> shift) & 255).to_i64()
+            if by > 30 || by < -30 { other += 1; break }
+        }
+    }
+    known >= 20 && other * 6 > known
+}

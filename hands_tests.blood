@@ -59,3 +59,18 @@ test "a mouse that passes, turns slowly or belongs to somebody who types does no
     for i in 0..5u32 { h.watch(40.0 + i.to_f64() * 0.1, false, 100 + i, false) }
     for i in 0..90u64 { let t = i.to_f64() / 60.0; assert !h.teases(40.5 + t, 500.0 + std.f64.sin(t * 26.0) * 60.0, 12.0) }
 }
+
+test "a fast wiggle is no work, not even where the mouse turns around" {
+    let h = Hands {}
+    let was: i64 = 0
+    let teased = false
+    for i in 0..200u32 {
+        let now = 5.0 + i.to_f64() * 0.01
+        let at = 500 + (std.f64.sin(now * 16.0) * 70.0).to_i64()
+        h.watch(now, at != was, 100 + i, false)
+        was = at
+        if h.teases(now, at.to_f64(), 16.0) { teased = true }
+        assert !h.busy(now)
+    }
+    assert teased
+}

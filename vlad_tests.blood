@@ -379,3 +379,58 @@ test "lets go of the mouse in the light, and never hunts there" {
     hot.hunt(w)
     assert !hot.hunts()
 }
+
+/// Holds him, lets him go beside something red and waits until he is there.
+fn seated(mut v: Vlad, w: World) {
+    v.grab()
+    v.drag(w, 900.0, 500.0)
+    v.smell(true)
+    assert words(v) != ""
+    v.drink((960.0, 480.0), -1.0)
+    for _ in 0..240u64 { if !v.waits() { v.step(w, 1.0 / 60.0) } }
+}
+
+test "drinks something red and comes down full" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.hp = 40.0
+    seated(mut v, w)
+    assert v.waits()
+    // Nothing happens until his drink is there.
+    wait(mut v, w, 1.0)
+    assert v.waits() && v.drunk == 0.0
+    v.serve(4.0)
+    wait(mut v, w, 2.0)
+    assert v.mode is .Drink
+    assert v.drunk > 0.45 && v.drunk < 0.55
+    assert v.x == 960.0 && v.y == 480.0
+    wait(mut v, w, 2.2)
+    assert v.drunk == 1.0
+    assert !(v.mode is .Drink)
+    assert v.hp == 100.0
+    wait(mut v, w, 4.0)
+    assert v.y == 1040.0
+}
+
+test "leaves his drink when you work, when it is gone and when it is bright" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    seated(mut v, w)
+    v.serve(4.0)
+    wait(mut v, w, 1.0)
+    w.busy = true
+    v.step(w, 1.0 / 60.0)
+    assert v.mode is .Fall
+    assert v.drunk < 1.0
+    w.busy = false
+    wait(mut v, w, 4.0)
+    seated(mut v, w)
+    v.spill("Hey!")
+    assert v.mode is .Fall && words(v) == "Hey!"
+    let bright = lit(0.0, 1920.0)
+    wait(mut v, w, 4.0)
+    seated(mut v, w)
+    v.serve(4.0)
+    wait(mut v, bright, 0.5)
+    assert !(v.mode is .Drink)
+}

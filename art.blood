@@ -375,6 +375,32 @@ pub const BAT_DOWN: [str; 10] = [
     "..q....q......q....q..",
 ]
 
+/// His left wing. He has them only while he drinks in the air.
+pub const WING_UP: [str; 9] = [
+    "qq......",
+    "qCqq....",
+    "qCCCqq..",
+    "qCcCCCqq",
+    ".qCcCCCC",
+    ".qCCcCCC",
+    "..qqCcCC",
+    "....qqCC",
+    "......qq",
+]
+
+/// The same wing, lower.
+pub const WING_DOWN: [str; 9] = [
+    "......qq",
+    "...qqqCC",
+    ".qqCCCCC",
+    "qCCCcCCC",
+    "qCCcCCCC",
+    "qCcCCqqC",
+    "qCqqCq.q",
+    ".q..q...",
+    "........",
+]
+
 /// What is left of him.
 pub const ASH: [str; 8] = [
     "..........qq..........",

@@ -228,6 +228,38 @@ pub fn Eye.look(mut e: Eye, s: Screen, from: f64, to: f64, shown: Drawn, before:
     g
 }
 
+/// A picture of a part of the screen, without him on it. It is thrown away after a moment, and it is
+/// never saved or sent.
+pub fn Eye.photo(mut e: Eye, s: Screen, l: f64, t: f64, w: f64, h: f64, shown: Drawn, before: Drawn) -> lmk.red.Photo needs { lmk.win.Win } {
+    let left = std.f64.max(l, s.l).to_i64()
+    let top = std.f64.max(t, s.t).to_i64()
+    let wide = std.f64.min(l + w, s.r).to_i64() - left
+    let high = std.f64.min(t + h, s.b).to_i64() - top
+    if wide <= 0 || high <= 0 { return lmk.red.Photo {} }
+    let bits: u64 = 0
+    let bitmap = lmk.win.Win.section(e.screen, lmk.win.Head { w: wide.to_i32(), h: 0 - high.to_i32() }, 0, mut bits, 0, 0)
+    if bitmap == 0 { return lmk.red.Photo {} }
+    let old = lmk.win.Win.select(e.small, bitmap)
+    let seen = lmk.win.Win.stretch(e.small, 0, 0, wide.to_i32(), high.to_i32(), e.screen, left.to_i32(), top.to_i32(), wide.to_i32(), high.to_i32(), 0x00CC0020)
+    let _ = lmk.win.Win.finish()
+    let dots = std.Vec.filled<u32>((wide * high).to_u64(), 0)
+    if seen != 0 { lmk.win.Win.read(mut dots.view_of_mut(), bits, (wide * high).to_u64() * 4) }
+    let _ = lmk.win.Win.select(e.small, old)
+    let _ = lmk.win.Win.delete(bitmap)
+    for d in mut dots { d = d | 0xFF000000 }
+    let out = lmk.red.Photo { l: left, t: top, w: wide, h: high, dots }
+    blank(mut out, shown)
+    blank(mut out, before)
+    out
+}
+fn blank(mut p: lmk.red.Photo, him: Drawn) {
+    for y in std.num.max(p.t, him.top)..std.num.min(p.t + p.h, him.top + him.canvas.h) {
+        for x in std.num.max(p.l, him.left)..std.num.min(p.l + p.w, him.left + him.canvas.w) {
+            if him.canvas.dots[((y - him.top) * him.canvas.w + x - him.left).to_u64()] >> 24 > 1 { p.dots[((y - p.t) * p.w + x - p.l).to_u64()] = 0 }
+        }
+    }
+}
+
 /// What he looked like on the screen, and where.
 pub struct Drawn { canvas: lmk.paint.Canvas, left: i64, top: i64 }
 
