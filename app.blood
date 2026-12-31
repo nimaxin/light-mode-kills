@@ -23,6 +23,9 @@ struct App {
     /// The window that shines on him, and the name of its app.
     sun: u64 = 0, sun_name: str = lmk.life.WALLPAPER
     mouse: lmk.win.Point = lmk.win.Point {}, throw_x: f64 = 0.0, throw_y: f64 = 0.0
+    /// Where you pressed the button, and where his feet were from there.
+    press: lmk.win.Point = lmk.win.Point {}, grip_x: f64 = 0.0, grip_y: f64 = 0.0
+    hands: lmk.hands.Hands = lmk.hands.Hands {}
     /// A message that he shows even when he is dead.
     note: str = "", note_until: f64 = 0.0
     /// What he still wants to say, and when.
@@ -92,10 +95,23 @@ fn App.ride(mut a: App) needs { lmk.win.Win } {
 
 fn App.tell(mut a: App, text: str) { a.note = text.clone(); a.note_until = a.now + 3.0 }
 
-/// Whether the mouse is on him, or on his gravestone.
+/// Whether the mouse is on him, or on his gravestone. In the air he is easier to hit.
 fn App.touched(a: App) -> bool {
     let z = a.world.z
-    std.f64.abs(a.mouse.x.to_f64() - a.vlad.x) <= 11.0 * z && a.mouse.y.to_f64() >= a.vlad.y - 24.0 * z && a.mouse.y.to_f64() <= a.vlad.y + 6.0 * z
+    let x = a.mouse.x.to_f64() - a.vlad.x
+    let y = a.mouse.y.to_f64() - a.vlad.y
+    if a.vlad.mode is .Fall { std.f64.abs(x) <= 17.0 * z && y >= -28.0 * z && y <= 6.0 * z }
+    else { std.f64.abs(x) <= 11.0 * z && y >= -24.0 * z && y <= 6.0 * z }
+}
+
+/// Asks Windows what your hands do.
+fn App.watch(mut a: App, was: lmk.win.Point) needs { lmk.win.Win } {
+    let input = lmk.win.LastInput {}
+    let _ = lmk.win.Win.last_input(mut input)
+    a.hands.watch(a.now, a.mouse.x != was.x || a.mouse.y != was.y, input.tick, lmk.win.Win.key(1) < 0 || lmk.win.Win.key(2) < 0)
+    a.world.busy = a.hands.busy(a.now)
+    let ticks = lmk.win.Win.ticks()
+    a.world.away = ticks > input.tick && ticks - input.tick > 120000
 }
 
 fn App.says(a: App) -> Option<str> {
@@ -151,12 +167,15 @@ fn App.carry(mut a: App, was: lmk.win.Point, dt: f64) needs { lmk.win.Win } {
     a.throw_x = a.throw_x * 0.7 + (a.mouse.x - was.x).to_f64() / fast * 0.3
     a.throw_y = a.throw_y * 0.7 + (a.mouse.y - was.y).to_f64() / fast * 0.3
     a.settle(lmk.desk.screen_at(a.mouse.x.to_f64(), a.mouse.y.to_f64()))
-    a.vlad.drag(a.world, a.mouse.x.to_f64(), a.mouse.y.to_f64())
+    a.vlad.drag(a.world, a.mouse.x.to_f64() + a.grip_x, a.mouse.y.to_f64() + a.grip_y)
 }
+fn App.poke(mut a: App) { a.vlad.tap(a.world, std.f64.clamp((a.mouse.x.to_f64() - a.vlad.x) / 11.0 / a.world.z, -1.0, 1.0)) }
 fn App.drop(mut a: App) needs { lmk.win.Win } {
     if !a.held() { return }
     let _ = lmk.win.Win.uncapture()
-    a.vlad.drop(a.world, a.throw_x, a.throw_y)
+    // A short press is a click.
+    let moved = std.f64.hypot((a.mouse.x - a.press.x).to_f64(), (a.mouse.y - a.press.y).to_f64())
+    if a.vlad.now - a.vlad.since < 0.25 && moved < 4.0 * a.world.z { a.poke() } else { a.vlad.drop(a.world, a.throw_x, a.throw_y) }
 }
 
 /// The number of whole seconds he has lived, and his longest life.
@@ -165,12 +184,14 @@ fn App.save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
     a.life.age = if a.vlad.dead() { 0 } else { a.age() }
     a.life.record = std.num.max(a.life.record, a.life.age)
     a.life.sunglasses = a.vlad.shades
+    a.life.juggled = a.vlad.best
     lmk.life.save(a.life)
 }
 
 fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
     let age = if a.vlad.dead() { 0 } else { a.age() }
     let news: Vec<str> = [if a.vlad.dead() { "Dead. He comes back when it is dark." } else { "Alive for ${lmk.life.span(age)}" }, "Longest life: ${lmk.life.span(std.num.max(a.life.record, age))}"]
+    if a.vlad.best > 2 { news.push("Best juggling: ${a.vlad.best} hits") }
     match lmk.menu.open(a.window, news, a.vlad.shades, a.life.graves) {
         .Nothing => {}
         .Sunglasses => {
@@ -190,17 +211,22 @@ fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
 fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
     let msg = lmk.win.Msg {}
     while lmk.win.Win.peek(mut msg, 0, 0, 0, 1) != 0 {
+        if msg.message >= 0x201 && msg.message <= 0x206 { a.hands.touch(msg.message != 0x202 && msg.message != 0x205) }
         match msg.message {
             // The left button goes down, or down again quickly.
             0x201 | 0x203 => {
-                if a.touched() && !a.vlad.dead() && !a.vlad.leaving {
+                if a.touched() && a.vlad.mode is .Fall { a.poke(); let _ = lmk.win.Win.capture(a.window) }
+                else if a.touched() && !a.vlad.dead() && !a.vlad.leaving {
                     a.throw_x = 0.0
                     a.throw_y = 0.0
+                    a.press = a.mouse
+                    a.grip_x = a.vlad.x - a.mouse.x.to_f64()
+                    a.grip_y = a.vlad.y - a.mouse.y.to_f64()
                     a.vlad.grab()
                     let _ = lmk.win.Win.capture(a.window)
                 }
             }
-            0x202 => { a.drop() }
+            0x202 => { let _ = lmk.win.Win.uncapture(); a.drop() }
             0x205 => { if !a.held() { a.menu() } }
             HELLO => { if a.vlad.dead() { a.tell("I'm already here. But dead.") } else { a.tell("I'm already here!") } }
             // Windows asks him to close.
@@ -247,9 +273,13 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     a.settle(screen)
     a.vlad.age = a.life.age.to_f64()
     a.vlad.shades = a.life.sunglasses
+    a.vlad.best = a.life.juggled
+    let input = lmk.win.LastInput {}
+    let _ = lmk.win.Win.last_input(mut input)
+    a.hands.tick = input.tick
     if known is .None {
         a.vlad.arrive(a.world, "Good evening. I am Vlad.")
-        a.plans = [(5.0, "I live here now."), (9.0, "Please, no light mode. It burns."), (14.0, "Right-click me any time.")]
+        a.plans = [(5.0, "I live here now."), (9.0, "Please, no light mode. It burns."), (14.0, "Bored? Poke me. Or throw me."), (19.0, "Busy? I will be quiet.")]
     } else { a.vlad.arrive(a.world, ARRIVED[a.vlad.rng.below(3)]) }
 
     let last = std.sys.Clock.now()
@@ -267,14 +297,12 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         let _ = lmk.win.Win.cursor(mut a.mouse)
         a.world.mouse_x = a.mouse.x.to_f64()
         a.listen()
+        a.watch(was)
         a.carry(was, dt)
+        if a.mouse.x != was.x && a.touched() && lmk.win.Win.key(1) >= 0 { a.vlad.stroke(a.world, a.mouse.x.to_f64()) }
         if a.now >= next_check {
             next_check = a.now + 1.0
             if !a.held() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
-            let input = lmk.win.LastInput {}
-            let _ = lmk.win.Win.last_input(mut input)
-            let ticks = lmk.win.Win.ticks()
-            a.world.away = ticks > input.tick && ticks - input.tick > 120000
             if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { a.world.hour = t.time.hour.to_u64() }
             // The taskbar and other windows sometimes climb over him.
             let _ = lmk.win.Win.place(a.window, 0xFFFFFFFFFFFFFFFF, 0, 0, 0, 0, 0x13)

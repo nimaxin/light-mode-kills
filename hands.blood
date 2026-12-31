@@ -1,0 +1,32 @@
+/// Notices whether you work or play. He never knows which key you press: Windows only says when you
+/// last used something, and he asks for nothing else.
+namespace lmk.hands
+
+/// He leaves you alone for this many seconds after you worked.
+const QUIET: f64 = 25.0
+
+pub struct Hands {
+    /// When Windows last saw you use something, and how often that was since the mouse moved.
+    tick: u32 = 0, used: u64 = 0
+    worked: f64 = -99.0
+    /// A button went down on him and is still down.
+    on_him: bool = false
+}
+
+/// Looks at your hands. `moved` is about the mouse, and `button` says whether one of its buttons is down.
+pub fn Hands.watch(mut h: Hands, now: f64, moved: bool, tick: u32, button: bool) {
+    if moved { h.used = 0 }
+    else if tick != h.tick {
+        // Once can be a mouse that hardly moves. Twice is the keyboard or the wheel.
+        h.used += 1
+        if h.used > 1 { h.worked = now }
+    }
+    h.tick = tick
+    // A click on something else is work too, but a click on him is not.
+    if !button { h.on_him = false } else if !h.on_him { h.worked = now }
+}
+
+/// You press or release a button on him, so now you want to play.
+pub fn Hands.touch(mut h: Hands, down: bool) { h.on_him = down; h.used = 0; h.worked = -99.0 }
+
+pub fn Hands.busy(h: Hands, now: f64) -> bool { now - h.worked < QUIET }

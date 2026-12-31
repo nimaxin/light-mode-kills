@@ -226,6 +226,99 @@ pub const HIDE: [str; 24] = [
     ".......qqq..qqq.......",
 ]
 
+/// After you shook him.
+pub const DIZZY: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssskskssssksksssq..",
+    ".qssssskssssssksssssq.",
+    ".qqdssksksssskskssdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdsssmssmmssssdqrCq",
+    "qCRrqdsssmmssmssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// Reading while you work.
+pub const READ: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssssssssssssssssq..",
+    ".qsssswwwsssswwwssssq.",
+    ".qqdsseewsssseewssdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdssswsswsssdqrRCq",
+    "qcCRrmmmmmmmmmmmmrRCcq",
+    ".qcCsmrrrrRRrrrrmsCcq.",
+    ".qccsmrwwrRRrwwrmsccq.",
+    "..qcCmrrrrRRrrrrmCcq..",
+    "..qccmrwwrRRrwwrmccq..",
+    ".qcccmrrrrRRrrrrmcccq.",
+    ".qcccmmmmmmmmmmmmcccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// Reading on.
+pub const READ_ON: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssssssssssssssssq..",
+    ".qsssswwwsssswwwssssq.",
+    ".qqdssweessssweessdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdssswsswsssdqrRCq",
+    "qcCRrmmmmmmmmmmmmrRCcq",
+    ".qcCsmrrrrRRrrrrmsCcq.",
+    ".qccsmrwwrRRrwwrmsccq.",
+    "..qcCmrrrrRRrrrrmCcq..",
+    "..qccmrwwrRRrwwrmccq..",
+    ".qcccmrrrrRRrrrrmcccq.",
+    ".qcccmmmmmmmmmmmmcccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// He likes it when you stroke him.
+pub const HEART: [str; 5] = [
+    ".b.b.",
+    "bbbbb",
+    "bbbbb",
+    ".bbb.",
+    "..b..",
+]
+
 /// As a bat, wings up.
 pub const BAT_UP: [str; 10] = [
     ".q.......q..q.......q.",

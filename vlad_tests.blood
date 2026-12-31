@@ -161,3 +161,134 @@ test "a light title bar under his shoes is fine" {
     v.flew = 1.0e9
     for _ in 0..3000u64 { v.step(w, 1.0 / 60.0); assert !(v.mode is .Run); assert v.hp == 100.0; assert v.perch == 9 }
 }
+
+test "reads quietly while you work, and burns all the same" {
+    let w = lit(0.0, 0.0)
+    w.busy = true
+    let v = start(900.0)
+    wait(mut v, w, 10.0)
+    assert v.mode is .Read
+    let x = v.x
+    for _ in 0..18000u64 { v.step(w, 1.0 / 60.0); assert v.mode is .Read; assert v.x == x; assert v.speech() is .None }
+    wait(mut v, lit(600.0, 1200.0), 1.0)
+    assert v.mode is .Run
+    // When you stop working he puts the book away.
+    let quiet = start(900.0)
+    wait(mut quiet, w, 10.0)
+    w.busy = false
+    wait(mut quiet, w, 0.1)
+    assert quiet.mode is .Idle
+}
+
+test "hops when you click him, also while he reads" {
+    let w = lit(0.0, 0.0)
+    w.busy = true
+    let v = start(900.0)
+    wait(mut v, w, 5.0)
+    v.tap(w, 0.0)
+    assert v.mode is .Fall
+    assert v.speech() is .Some(_)
+    let top = v.y
+    for _ in 0..120u64 { v.step(w, 1.0 / 60.0); top = std.f64.min(top, v.y) }
+    assert top < 1040.0 - 25.0 * w.z && top > 1040.0 - 45.0 * w.z
+    assert v.y == 1040.0
+    assert v.mode is .Idle
+}
+
+fn words(v: Vlad) -> str { if v.speech() is .Some(t) { t.clone() } else { "" } }
+
+/// Clicks on him in the air until he was hit this often, and waits until he stands again.
+fn juggle(mut v: Vlad, w: World, hits: u64) {
+    v.tap(w, 0.0)
+    for n in 1..hits {
+        wait(mut v, w, 0.6)
+        assert v.mode is .Fall
+        v.tap(w, if n % 2 == 0 { 0.5 } else { -0.5 })
+        assert v.hits == n + 1
+        assert words(v) == "${n + 1}"
+    }
+}
+
+test "counts your hits until he touches the ground, and remembers the most" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    juggle(mut v, w, 6)
+    for _ in 0..600u64 { if v.hits > 0 { v.step(w, 1.0 / 60.0) } }
+    assert v.best == 6
+    assert words(v) == "New record: 6 hits!"
+    wait(mut v, w, 5.0)
+    assert v.y == 1040.0
+    juggle(mut v, w, 4)
+    for _ in 0..600u64 { if v.hits > 0 { v.step(w, 1.0 / 60.0) } }
+    assert v.best == 6
+    assert words(v) == "4 hits. My record is 6."
+}
+
+test "bounces when he falls from high up, but not for ever" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.grab()
+    v.drag(w, 900.0, 200.0)
+    v.drop(w, 0.0, 0.0)
+    let bounced: u64 = 0
+    for _ in 0..600u64 {
+        let up = v.vy < 0.0
+        if v.mode is .Fall { v.step(w, 1.0 / 60.0); if v.vy < 0.0 && !up { bounced += 1 } }
+    }
+    assert bounced == 1 || bounced == 2
+    assert v.mode is .Idle
+    assert v.y == 1040.0
+    assert v.turns == 0.0
+}
+
+test "tumbles off the walls and stays on the screen" {
+    let w = lit(0.0, 0.0)
+    for side in [-1.0f64, 1.0] {
+        let v = start(960.0)
+        v.grab()
+        v.drag(w, 960.0, 600.0)
+        v.drop(w, side * 5000.0, -400.0)
+        assert v.spin != 0.0
+        let turned = false
+        for _ in 0..600u64 {
+            v.step(w, 1.0 / 60.0)
+            assert v.x >= HALF * w.z - 0.001 && v.x <= 1920.0 - HALF * w.z + 0.001
+            if v.vx * side < 0.0 { turned = true }
+        }
+        assert turned
+        assert v.y == 1040.0
+    }
+}
+
+test "gets dizzy when you shake him, not when you carry him" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.grab()
+    for i in 0..120u64 { v.drag(w, 600.0 + i.to_f64() * 5.0, 600.0); v.step(w, 1.0 / 60.0) }
+    assert v.now > v.dizzy
+    for i in 0..120u64 { v.drag(w, 900.0 + std.f64.sin(i.to_f64() * 0.5) * 60.0, 600.0); v.step(w, 1.0 / 60.0) }
+    assert v.now < v.dizzy
+    v.drop(w, 0.0, 0.0)
+    wait(mut v, w, 12.0)
+    assert v.now > v.dizzy
+}
+
+test "likes it when you stroke him, but not when the mouse only passes" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    for i in 0..60u64 { v.stroke(w, 860.0 + i.to_f64() * 1.4); v.step(w, 1.0 / 60.0) }
+    assert v.glad < 0.0
+    for i in 0..90u64 { v.stroke(w, 900.0 + std.f64.sin(i.to_f64() * 0.35) * 25.0); v.step(w, 1.0 / 60.0) }
+    assert v.glad > 0.0
+    let hearts: u64 = 0
+    for b in v.bits { if b.kind is .Heart { hearts += 1 } }
+    assert hearts > 0
+}
+
+test "survives longer over a light window while you play with him" {
+    let bright = lit(0.0, 1920.0)
+    let v = start(900.0)
+    juggle(mut v, bright, 12)
+    assert !v.dead()
+    assert v.hp < 80.0
+}

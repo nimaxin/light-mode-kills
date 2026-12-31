@@ -1,0 +1,45 @@
+namespace lmk.hands
+
+test "typing is work, and it is over a while after the last key" {
+    let h = Hands {}
+    assert !h.busy(0.0)
+    for i in 0..10u32 { h.watch(i.to_f64() * 0.2, false, 100 + i, false) }
+    assert h.busy(2.0)
+    assert h.busy(20.0)
+    for i in 0..300u64 { h.watch(2.0 + i.to_f64() * 0.1, false, 109, false) }
+    assert !h.busy(32.0)
+}
+
+test "a mouse that moves is no work, also when it hardly moves" {
+    let h = Hands {}
+    for i in 0..100u32 { h.watch(i.to_f64() * 0.1, i % 2 == 1, 100 + i, false) }
+    assert !h.busy(10.0)
+}
+
+test "a click on something else is work, a click on him is play" {
+    let h = Hands { tick: 100 }
+    h.watch(1.0, false, 101, true)
+    assert h.busy(1.0)
+    // Now you touch him. The button goes down, stays down and goes up again.
+    h.touch(true)
+    assert !h.busy(1.0)
+    h.watch(1.1, false, 102, true)
+    h.watch(1.2, true, 103, true)
+    h.touch(false)
+    h.watch(1.3, false, 104, false)
+    assert !h.busy(1.3)
+    h.watch(1.4, false, 105, true)
+    assert h.busy(1.4)
+}
+
+test "you can click on him many times without working" {
+    let h = Hands {}
+    let tick: u32 = 5
+    for i in 0..40u64 {
+        let down = i % 2 == 0
+        tick += 1
+        h.touch(down)
+        h.watch(i.to_f64() * 0.15, false, tick, down)
+        assert !h.busy(i.to_f64() * 0.15)
+    }
+}

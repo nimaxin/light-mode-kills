@@ -1,0 +1,30 @@
+namespace lmk.paint
+
+test "in a game he is easier to hit, but the light around him stays known" {
+    let w = lmk.vlad.World { z: 3.0 }
+    let v = lmk.vlad.Vlad.new(500.0, 500.0, 7)
+    let c = Canvas.new(WIDE * 3, HIGH * 3)
+    let left = 500 - c.w / 2
+    let top = 500 + BELOW * 3 - c.h
+    // Sixteen dots beside his middle and ten above his feet.
+    let l = c.w / 2 + 16 * 3
+    let t = c.h - BELOW * 3 - 10 * 3
+    c.vlad(v, w, left, top, .None)
+    assert c.dots[(t * c.w + l).to_u64()] == 0
+    v.tap(w, 0.0)
+    c.vlad(v, w, left, top, .None)
+    assert c.dots[(t * c.w + l).to_u64()] == 0x01000000
+    assert !c.touched(l, t, l + 1, t + 1)
+    assert c.touched(c.w / 2 - 3, t, c.w / 2 + 3, t + 3)
+}
+
+test "turns pictures around their middle" {
+    let art: [str; 3] = ["k.", "k.", "kr"]
+    let c = Canvas.new(12, 12)
+    // A quarter turn makes it lie on its side: three dots wide, two dots high.
+    c.turned(art, 6, 6, 2, 1, 0)
+    let used: u64 = 0
+    for d in c.dots { if d != 0 { used += 1 } }
+    assert used == 4 * 4
+    for y in 0..12i64 { for x in 0..12i64 { if c.dots[(y * 12 + x).to_u64()] != 0 { assert x >= 3 && x < 9 && y >= 4 && y < 8 } } }
+}

@@ -6,7 +6,12 @@ pub struct Grave { killer: str, lived: u64, day: str }
 
 /// Times are in seconds. The newest grave comes last.
 @derive(std.Json, Eq, Show)
-pub struct Life { age: u64 = 0, record: u64 = 0, sunglasses: bool = false, graves: Vec<Grave> = [] }
+pub struct Life {
+    age: u64 = 0, record: u64 = 0
+    /// The most hits in the air before he touched the ground.
+    juggled: u64 = 0
+    sunglasses: bool = false, graves: Vec<Grave> = []
+}
 
 const MOST_GRAVES: u64 = 200
 
