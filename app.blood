@@ -46,6 +46,8 @@ struct Meal {
     x: f64 = 0.0, y: f64 = 0.0, name: str = ""
     /// How empty it is, how long it stays like that, and when he looks at it again.
     gone: f64 = 0.0, until: f64 = 0.0, next: f64 = 0.0
+    /// When he looks for a drink himself.
+    hungry: f64 = 40.0
 }
 
 /// Uses the numbers of a screen as his world.
@@ -169,10 +171,12 @@ fn App.draw(mut a: App) needs { lmk.win.Win } {
     a.shown.top = top
 }
 
-/// A picture of the screen around a place, without him on it.
+/// A picture of the screen around a place, without him on it. What is on the taskbar has nothing to do
+/// with the windows above it.
 fn App.photo(mut a: App, x: f64, y: f64) -> lmk.red.Photo needs { lmk.win.Win } {
     let z = a.world.z
-    a.eye.photo(a.screen, x - 40.0 * z, y - 26.0 * z, 80.0 * z, 52.0 * z, a.shown, a.before)
+    let top = if y >= a.world.floor { a.world.floor } else { y - 26.0 * z }
+    a.eye.photo(a.screen, x - 40.0 * z, top, 80.0 * z, y + 26.0 * z - top, a.shown, a.before)
 }
 /// The red thing that is nearest to a place, if it is large enough for a drink.
 fn App.red(mut a: App, x: f64, y: f64) -> Option<lmk.red.Cup> needs { lmk.win.Win } {
@@ -180,22 +184,27 @@ fn App.red(mut a: App, x: f64, y: f64) -> Option<lmk.red.Cup> needs { lmk.win.Wi
     lmk.red.find(a.photo(x, y), 2 * z, x.to_i64(), y.to_i64(), 12 * z * z)
 }
 
-/// You let him go beside something red, so he takes a place where his straw reaches it.
+/// He takes a place beside something red where his straw reaches it.
 fn App.dine(mut a: App, cup: lmk.red.Cup) {
     let z = a.world.z
-    let reach = (lmk.paint.STRAW - 1).to_f64() * z
     a.meal.x = (cup.l + cup.r).to_f64() / 2.0
     a.meal.y = (cup.t + cup.b).to_f64() / 2.0
+    let best = a.meal.y + (12 - lmk.paint.STRAW_DOWN).to_f64() * z
+    let y = std.f64.clamp(best, a.world.ceiling + 24.0 * z, a.world.floor)
+    // The taskbar is under his feet and the top of the screen is over his head. There his straw bends.
+    let off = std.f64.round((best - y) / z).to_i64()
+    let deep = if off > -2 && off < 2 { 0 } else if off + lmk.paint.STRAW_DOWN == 0 { 1 } else { std.num.max(std.num.min(off + lmk.paint.STRAW_DOWN, 17), -11) }
+    let reach = (if deep == 0 { lmk.paint.STRAW - 1 } else { lmk.paint.BEND - 3 }).to_f64() * z
     let right = a.vlad.x >= a.meal.x
     // There must be room for him and his wing.
     if cup.r.to_f64() + reach + 17.0 * z > a.world.right { right = false }
     if cup.l.to_f64() - reach - 17.0 * z < a.world.left { right = true }
     let x = if right { cup.r.to_f64() + reach } else { cup.l.to_f64() - reach }
-    let y = a.meal.y + (12 - lmk.paint.STRAW_DOWN).to_f64() * z
-    a.vlad.drink((x, std.f64.clamp(y, a.world.ceiling + 24.0 * z, a.world.floor)), if right { -1.0 } else { 1.0 })
+    a.vlad.drink((x, y), if right { -1.0 } else { 1.0 }, deep)
 }
 
-/// Looks for red while you carry him, and takes care of his drink.
+/// Looks for red while you carry him, and takes care of his drink. When nobody works and nobody plays,
+/// he helps himself to a red icon on the taskbar.
 fn App.eat(mut a: App, dt: f64) needs { lmk.win.Win, std.sys.Clock } {
     let z = a.world.z
     if a.held() && a.now >= a.meal.next {
@@ -203,11 +212,20 @@ fn App.eat(mut a: App, dt: f64) needs { lmk.win.Win, std.sys.Clock } {
         a.meal.smell = a.red(a.vlad.x, a.vlad.y - 12.0 * z)
         a.vlad.smell(a.meal.smell is .Some(_))
     }
+    let idle = a.vlad.mode is .Idle && a.vlad.perch == 0 && a.vlad.now > a.vlad.dizzy && a.vlad.speech() is .None
+    if a.now >= a.meal.hungry && idle && !a.world.busy && !a.world.away && !a.mob.on && a.meal.cup is .None {
+        a.meal.hungry = a.now + 15.0
+        // A hidden taskbar has no icons.
+        if a.world.floor + 8.0 * z <= a.screen.b && a.red(a.vlad.x, (a.world.floor + a.screen.b) / 2.0) is .Some(cup) {
+            a.meal.hungry = a.now + 240.0
+            a.dine(cup)
+        }
+    }
     if a.vlad.waits() {
         // Now that he is no longer in front of it he can see all of it.
         a.meal.cup = a.red(a.meal.x, a.meal.y)
         if a.meal.cup is .Some(cup) {
-            a.meal.name = lmk.desk.app_name(lmk.desk.at(a.meal.x, a.meal.y))
+            a.meal.name = if a.meal.y >= a.world.floor { "" } else { lmk.desk.app_name(lmk.desk.at(a.meal.x, a.meal.y)) }
             a.meal.gone = 0.0
             a.meal.next = a.now + 0.5
             a.vlad.serve(std.f64.clamp(2.5 + (cup.b - cup.t).to_f64() / 8.0 / z, 3.0, 7.0))
@@ -231,8 +249,9 @@ fn App.eat(mut a: App, dt: f64) needs { lmk.win.Win, std.sys.Clock } {
     }
 }
 
-/// He knows a lot about drinks.
+/// He knows a lot about drinks. The taskbar is his home, and it has no name.
 fn taste(name: str) -> str needs { std.sys.Clock } {
+    if name == "" { return "Aah. The house red." }
     if name == lmk.life.WALLPAPER { return "Aah. Your wallpaper is delicious." }
     if std.text.starts_with(name, "a ") { return "Burp." }
     if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { "Aah. A fine $name, ${t.date.year}." } else { "Aah. A fine $name." }

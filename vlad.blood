@@ -77,6 +77,9 @@ pub struct Vlad {
     thirsty: bool = false
     /// How much of his drink is gone, from 0 to 1, and how fast that goes. It is 0 until the drink is ready.
     drunk: f64 = 0.0, gulp: f64 = 0.0
+    /// The side his drink is on. `deep` is how many dots it is under his mouth if he can't get to the
+    /// right height, and otherwise 0.
+    cup: f64 = 1.0, deep: i64 = 0
     text: str = "", said: f64 = -99.0
     bits: Vec<Bit> = []
     leaving: bool = false, gone: bool = false
@@ -545,13 +548,17 @@ pub fn Vlad.smell(mut v: Vlad, red: bool) {
     v.thirsty = red
 }
 
-/// You let him go beside something red. He floats to `to`, with the red thing on his left (-1) or on
-/// his right (1).
-pub fn Vlad.drink(mut v: Vlad, to: (f64, f64), side: f64) {
-    if !(v.mode is .Held) { return }
+/// You let him go beside something red, or he found it himself. He goes to `to`, with the red thing on
+/// his left (-1) or on his right (1). If he can't get to its height, his straw bends, and `deep` says
+/// how many dots it goes down from his mouth, or up.
+pub fn Vlad.drink(mut v: Vlad, to: (f64, f64), side: f64, deep: i64) {
+    if !(v.mode is .Held | .Idle) { return }
     v.to_x = to.0
     v.to_y = to.1
+    v.perch = 0
     v.dir = side
+    v.cup = side
+    v.deep = deep
     v.drunk = 0.0
     v.gulp = 0.0
     v.turn(.Drink, 0.0)
@@ -568,10 +575,18 @@ fn Vlad.sip(mut v: Vlad, w: World, dt: f64) {
     let dx = v.to_x - v.x
     let dy = v.to_y - v.y
     let left = std.f64.hypot(dx, dy)
-    let far = (40.0 * w.z + left * 6.0) * dt
-    if left > far { v.x += dx / left * far; v.y += dy / left * far; return }
+    // Along the taskbar he walks. Everywhere else he floats.
+    let walks = v.y >= w.floor && v.to_y >= w.floor
+    let far = (if walks { 26.0 * w.z } else { 40.0 * w.z + left * 6.0 }) * dt
+    if left > far {
+        if walks { v.dir = if dx > 0.0 { 1.0 } else { -1.0 } }
+        v.x += dx / left * far
+        v.y += dy / left * far
+        return
+    }
     v.x = v.to_x
     v.y = v.to_y
+    v.dir = v.cup
     if v.gulp == 0.0 { return }
     v.drunk = std.f64.min(1.0, v.drunk + v.gulp * dt)
     if v.drunk < 1.0 { v.say(SIPS, 2.3); return }

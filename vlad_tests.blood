@@ -386,7 +386,7 @@ fn seated(mut v: Vlad, w: World) {
     v.drag(w, 900.0, 500.0)
     v.smell(true)
     assert words(v) != ""
-    v.drink((960.0, 480.0), -1.0)
+    v.drink((960.0, 480.0), -1.0, 0)
     for _ in 0..240u64 { if !v.waits() { v.step(w, 1.0 / 60.0) } }
 }
 
@@ -433,6 +433,37 @@ test "leaves his drink when you work, when it is gone and when it is bright" {
     v.serve(4.0)
     wait(mut v, bright, 0.5)
     assert !(v.mode is .Drink)
+}
+
+test "walks to a red icon on the taskbar and drinks it there" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.drink((1010.0, 1040.0), -1.0, 17)
+    let steps: u64 = 0
+    while !v.waits() && steps < 600 {
+        v.step(w, 1.0 / 60.0)
+        steps += 1
+        assert v.y == 1040.0
+        // He looks where he goes, and then at his drink.
+        assert v.dir == if v.waits() { -1.0 } else { 1.0 }
+    }
+    assert steps > 60 && steps < 120
+    v.serve(3.0)
+    wait(mut v, w, 3.1)
+    assert v.drunk == 1.0
+    wait(mut v, w, 1.0)
+    assert v.y == 1040.0 && !(v.mode is .Drink)
+}
+
+test "stops on his way to a drink when you work" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.drink((1010.0, 1040.0), 1.0, 17)
+    wait(mut v, w, 0.5)
+    assert v.mode is .Drink && !v.waits()
+    w.busy = true
+    wait(mut v, w, 3.0)
+    assert v.mode is .Read
 }
 
 /// Lets him die in a place that stays bright, and waits until he is back.

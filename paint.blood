@@ -129,6 +129,7 @@ fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> (Vec<str>, bool) {
         .Sleep => (lmk.art.SHUT.to_vec(), false)
         .Hunt => if v.now < v.until { (lmk.art.LOOK.to_vec(), back) } else if ms / 90 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
         .Bite => (lmk.art.HOLD.to_vec(), false)
+        .Drink if v.y >= w.floor && v.x != v.to_x => if ms / 130 % 2 == 0 { (lmk.art.STEP.to_vec(), back) } else { (lmk.art.LOOK.to_vec(), back) }
         .Drink => if v.gulp > 0.0 && ms % 1900 < 700 { (lmk.art.HAPPY.to_vec(), false) } else { (lmk.art.LOOK.to_vec(), back) }
         .Bat => if ms / 110 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
         .Ash => (lmk.art.ASH.to_vec(), false)
@@ -174,11 +175,20 @@ fn Canvas.bit(mut c: Canvas, b: lmk.vlad.Bit, x: i64, y: i64, z: i64) {
 /// How far his straw reaches to the side, in dots of his picture, and how much lower it ends.
 pub const STRAW: i64 = 19
 pub const STRAW_DOWN: i64 = 4
+/// A straw for something much lower or higher bends after this many dots.
+pub const BEND: i64 = 14
 
 /// The straw goes from his mouth at (x, y) to one side. What he drinks moves through it.
-fn Canvas.straw(mut c: Canvas, x: i64, y: i64, z: i64, side: i64, now: f64) {
-    for i in 2..STRAW { c.rect(x + side * i * z, y + (i * STRAW_DOWN / STRAW - 1) * z, z, 3 * z, PAPER) }
-    for i in 2..STRAW { if (i + (now * 16.0).to_i64()) % 5 < 3 { c.rect(x + side * i * z, y + i * STRAW_DOWN / STRAW * z, z, z, RED) } }
+fn Canvas.straw(mut c: Canvas, x: i64, y: i64, z: i64, side: i64, deep: i64, now: f64) {
+    let across = if deep == 0 { STRAW } else { BEND }
+    let down = if deep == 0 { STRAW_DOWN } else { 0 }
+    let turn: i64 = if deep < 0 { -1 } else { 1 }
+    let flow = (now * 16.0).to_i64()
+    for i in 2..across { c.rect(x + side * i * z, y + (i * down / STRAW - 1) * z, z, 3 * z, PAPER) }
+    if deep != 0 { for i in 0..deep * turn + 1 { c.rect(x + (side * BEND - 1) * z, y + turn * (i - 1) * z, 3 * z, z, PAPER) } }
+    // The drink goes up to his mouth.
+    for i in 2..across { if (i + flow) % 5 < 3 { c.rect(x + side * i * z, y + i * down / STRAW * z, z, z, RED) } }
+    for i in 0..deep * turn { if (BEND + i + flow) % 5 < 3 { c.rect(x + side * BEND * z, y + turn * i * z, z, z, RED) } }
 }
 
 /// The window of a hunter, in dots of the picture, and how much of it is below his feet.
@@ -261,7 +271,8 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     let grown = std.f64.clamp((v.now - v.since) / 0.5, 0.0, 1.0)
     let hidden = if v.mode is .Grave { ((1.0 - grown) * high.to_f64()).to_i64() / z * z } else if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 }
     let t = ground - high + hidden
-    if !(bat || v.mode is .Fall | .Held | .Bite | .Drink) { c.rect(l + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
+    let floats = bat || v.mode is .Fall | .Held | .Bite || (v.mode is .Drink && v.y < w.floor)
+    if !floats { c.rect(l + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
     if hot { c.flames(art, l, t, z, flip, v.now, v.heat) }
     let toast = if v.dead() { 0u32 } else { std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32() }
     let quarters = (std.f64.floor(v.turns).to_i64() % 4 + 4) % 4
@@ -273,7 +284,7 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
         c.picture(lmk.art.UMBRELLA, x + 4 * side - 13 * z, t - 9 * z, z, v.dir < 0.0, ground, 0)
         c.rect(x + 10 * side, t, z, 16 * z, 0xFFA79CC6)
     }
-    if v.mode is .Drink && !dry {
+    if v.mode is .Drink && floats && !dry {
         let wing = if (v.now * 9.0).to_i64() % 2 == 0 { lmk.art.WING_UP.to_vec() } else { lmk.art.WING_DOWN.to_vec() }
         c.picture(wing, x - 17 * z, t + 7 * z, z, false, ground, toast)
         c.picture(wing, x + 9 * z, t + 7 * z, z, true, ground, toast)
@@ -285,7 +296,7 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
         c.picture(art, l, t, z, flip, ground, toast)
         if shades { c.picture(lmk.art.SHADES, l, t, z, flip, ground, 0) }
     }
-    if v.mode is .Drink && v.gulp > 0.0 { c.straw(x, y - 12 * z, z, if v.dir < 0.0 { -1 } else { 1 }, v.now) }
+    if v.mode is .Drink && v.gulp > 0.0 { c.straw(x, y - 12 * z, z, if v.dir < 0.0 { -1 } else { 1 }, v.deep, v.now) }
     if v.now < v.dizzy && !v.dead() {
         // Stars go around his head.
         for i in 0..4 {

@@ -28,3 +28,23 @@ test "turns pictures around their middle" {
     assert used == 4 * 4
     for y in 0..12i64 { for x in 0..12i64 { if c.dots[(y * 12 + x).to_u64()] != 0 { assert x >= 3 && x < 9 && y >= 4 && y < 8 } } }
 }
+
+test "his straw bends down to the taskbar and up to the top of the screen" {
+    for deep in [17i64, -11] {
+        let w = lmk.vlad.World { z: 3.0 }
+        let v = lmk.vlad.Vlad.new(500.0, 1040.0, 7)
+        v.drink((500.0, 1040.0), 1.0, deep)
+        for _ in 0..3u64 { v.step(w, 0.01) }
+        assert v.waits()
+        v.serve(4.0)
+        v.step(w, 0.01)
+        let c = Canvas.new(WIDE * 3, HIGH * 3)
+        c.vlad(v, w, 500 - c.w / 2, 1040 + BELOW * 3 - c.h, .None)
+        // The end of the straw, seen from the middle of his feet. It must fit into his window.
+        let x = c.w / 2 + BEND * 3
+        let mouth = c.h - BELOW * 3 - 12 * 3
+        let turn: i64 = if deep < 0 { -1 } else { 1 }
+        assert c.dots[((mouth + (deep - turn) * 3 + 1) * c.w + x).to_u64()] >> 24 == 255
+        assert mouth + (deep - turn) * 3 >= 0 && mouth + (deep - turn) * 3 + 3 <= c.h
+    }
+}
