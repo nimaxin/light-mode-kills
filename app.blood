@@ -277,9 +277,9 @@ fn App.poke(mut a: App) { a.vlad.tap(a.world, std.f64.clamp((a.mouse.x.to_f64() 
 fn App.drop(mut a: App) needs { lmk.win.Win } {
     if !a.held() { return }
     let _ = lmk.win.Win.uncapture()
-    // A short press is a click.
+    // A short press is a click. Some people press a little longer.
     let moved = std.f64.hypot((a.mouse.x - a.press.x).to_f64(), (a.mouse.y - a.press.y).to_f64())
-    if a.vlad.now - a.vlad.since < 0.25 && moved < 4.0 * a.world.z { a.poke(); return }
+    if a.vlad.now - a.vlad.since < 0.35 && moved < 4.0 * a.world.z { a.poke(); return }
     if a.meal.smell is .Some(cup) { if std.f64.hypot(a.throw_x, a.throw_y) < 130.0 * a.world.z { a.dine(cup); return } }
     a.vlad.drop(a.world, a.throw_x, a.throw_y)
 }
@@ -334,7 +334,7 @@ fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
                     a.grip_y = a.vlad.y - a.mouse.y.to_f64()
                     // A click is too short to smell something, and the last smell is gone.
                     a.meal.smell = .None
-                    a.meal.next = a.now + 0.3
+                    a.meal.next = a.now + 0.4
                     a.vlad.grab()
                     let _ = lmk.win.Win.capture(a.glass.window)
                 }
