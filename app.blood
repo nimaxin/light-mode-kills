@@ -414,6 +414,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
             next_check = a.now + 1.0
             if !a.held() && !a.vlad.hunts() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
             if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { a.world.hour = t.time.hour.to_u64() }
+            a.world.jokes = if a.world.busy { [] } else { lmk.jokes.about(lmk.desk.front()) }
             // The taskbar and other windows sometimes climb over him.
             a.glass.lift(0)
             for g in a.posse { if g.shown { g.lift(a.glass.window) } }
@@ -423,7 +424,13 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         // A look takes about two frames, so he does it less often while he should move smoothly.
         let pause = if a.waiting || a.vlad.mode is .Sleep { 0.8 } else if a.held() || a.vlad.hunts() || a.now - a.rode < 0.5 { 0.4 } else { 0.25 }
         if a.now >= next_look { a.look(); next_look = a.now + pause }
-        if !a.waiting {
+        if a.waiting {
+            // Nothing he brought along may stay on top of a film.
+            a.meal.cup = .None
+            a.meal.glass.show(false)
+            a.mob.hunters = []
+            a.muster()
+        } else {
             a.ride()
             let lived = !a.vlad.dead()
             let torched = a.vlad.ablaze() || a.vlad.torch != 0.0

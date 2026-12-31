@@ -1,0 +1,48 @@
+/// What he thinks about the app in front of you. He knows the name of its file and nothing else,
+/// so not what you read or write in it.
+namespace lmk.jokes
+
+/// His jokes about a program such as "excel", without ".exe" and in small letters.
+pub fn about(app: str) -> Vec<str> {
+    match app {
+        "excel" => ["And people call ME a monster.", "So many cells. Like in my dungeon."]
+        "winword" => ["My will has 900 pages. I keep changing it.", "Dear diary, still undead."]
+        "powerpnt" => ["Death by PowerPoint? Never tried that one."]
+        "outlook" | "olk" | "thunderbird" => ["So many letters. I miss the ravens.", "Dear Sir, no garlic. Regards, Vlad."]
+        "teams" | "ms-teams" => ["You're on mute. So is my heart.", "This could have been a raven."]
+        "zoom" => ["Cameras can't see me. Lucky me."]
+        "slack" => ["Someone is typing. For 300 years."]
+        "discord" => ["I have a server too. It's a crypt."]
+        "whatsapp" | "whatsapp.root" => ["Tell them I'm right behind them."]
+        "telegram" => ["Telegrams! Like in the good old days."]
+        "chrome" => ["So many tabs. So little time. For you.", "Chrome. Shiny, but I have no reflection."]
+        "msedge" => ["You use Edge? And I am the strange one?"]
+        "firefox" => ["A burning fox. I know the feeling."]
+        "brave" => ["Brave? Then open a light page. No, wait!"]
+        "opera" => ["Opera? I prefer the organ."]
+        "code" | "code - insiders" => ["You code at night. I like you.", "Semicolons. Like tiny fangs."]
+        "cursor" => ["A cursor that writes? I only bite them."]
+        "devenv" => ["When this started to load, I was young."]
+        "idea64" | "pycharm64" | "webstorm64" | "rider64" | "phpstorm64" | "goland64" | "clion64" | "studio64" => ["Indexing... I have time. You don't."]
+        "windowsterminal" | "cmd" | "powershell" | "pwsh" | "wezterm-gui" | "alacritty" => ["A black window. Finally, good taste."]
+        "notepad" | "notepad++" => ["White and empty. My worst nightmare."]
+        "explorer" => ["Looking for something? I lost a castle."]
+        "taskmgr" => ["Don't you dare to end me."]
+        "spotify" => ["Play some organ music, please.", "Do they have the wolves? What music they make."]
+        "vlc" => ["That is not a hat."]
+        "steam" | "steamwebhelper" => ["So many games. You play three."]
+        "photoshop" => ["Can you remove the garlic from my portrait?"]
+        "mspaint" => ["Paint me like one of your French counts."]
+        "figma" => ["Make the cape bigger.", "vampire_final_final_2. I see."]
+        "blender" => ["Is that a cube? In my castle it was a cube too."]
+        "obs64" => ["Are we live? Well, one of us is."]
+        "docker desktop" => ["Boxes! I sleep in one too."]
+        "githubdesktop" => ["Commit? I have been committed since 1476."]
+        "postman" => ["A postman? Invite him in."]
+        "claude" => ["Another one who never sleeps. We should talk."]
+        "chatgpt" => ["Ask it if garlic is really necessary."]
+        "acrobat" | "acrord32" => ["A PDF. The undead of all files."]
+        "calculatorapp" => ["550 years times 365... too many nights."]
+        _ => []
+    }
+}

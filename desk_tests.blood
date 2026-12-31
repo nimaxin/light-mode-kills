@@ -41,6 +41,12 @@ test "tidies app names" {
     assert clean("A very long description that nobody would ever call a name") == ""
 }
 
+test "shortens program files" {
+    assert short("C:\\Program Files\\Microsoft Office\\EXCEL.EXE") == "EXCEL"
+    assert short("notepad.exe") == "notepad"
+    assert short("") == ""
+}
+
 test "reads the name out of a version block" {
     let block: Vec<u8> = [1, 2, 3, 4]
     for u in lmk.win.wide("Company") { block.push_u16_le(u) }

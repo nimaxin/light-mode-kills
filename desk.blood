@@ -153,22 +153,34 @@ pub fn description(block: [u8]) -> str {
     ""
 }
 
-/// The name of the app a window belongs to. It never uses the title of a page or a document,
-/// because people share gravestones.
-pub fn app_name(window: u64) -> str needs { lmk.win.Win } {
-    if window == 0 { return lmk.life.WALLPAPER }
+/// The program file behind a window, or an empty text if Windows keeps it secret.
+fn file_of(window: u64) -> str needs { lmk.win.Win } {
     let pid: u32 = 0
     let _ = lmk.win.Win.owner(window, mut pid)
     let process = lmk.win.Win.open(0x1000, 0, pid)
-    if process == 0 { return "a secret app" }
+    if process == 0 { return "" }
     let path: [u16; 1024] = [0; 1024]
     let len: u32 = 1023
     let ok = lmk.win.Win.image(process, 0, mut path, mut len)
     let _ = lmk.win.Win.close(process)
-    if ok == 0 { return "a secret app" }
-    let whole = std.utf16.utf16_to_utf8_lossy(path[0..len.to_u64()])
-    let file = if (try std.text.rfind(whole, "\\")) is .Ok(i) { whole[i + 1..whole.len()].clone() } else { whole.clone() }
-    if std.text.ends_with(std.text.lower(file), ".exe") { file = file[0..file.len() - 4].clone() }
+    if ok == 0 { "" } else { std.utf16.utf16_to_utf8_lossy(path[0..len.to_u64()]) }
+}
+/// "Code" for C:\Programs\Code.exe.
+pub fn short(path: str) -> str {
+    let file = if (try std.text.rfind(path, "\\")) is .Ok(i) { path[i + 1..path.len()].clone() } else { path.clone() }
+    if std.text.ends_with(std.text.lower(file), ".exe") { file[0..file.len() - 4].clone() } else { file }
+}
+/// The short name of the program in front of you, in small letters.
+pub fn front() -> str needs { lmk.win.Win } { std.text.lower(short(file_of(lmk.win.Win.front()))) }
+
+/// The name of the app a window belongs to. It never uses the title of a page or a document,
+/// because people share gravestones.
+pub fn app_name(window: u64) -> str needs { lmk.win.Win } {
+    if window == 0 { return lmk.life.WALLPAPER }
+    let whole = file_of(window)
+    if whole == "" { return "a secret app" }
+    let path = lmk.win.wide(whole)
+    let file = short(whole)
     // Store apps share one host program, but the last part of their title is their name.
     if file == "ApplicationFrameHost" {
         let title: [u16; 256] = [0; 256]
@@ -177,10 +189,10 @@ pub fn app_name(window: u64) -> str needs { lmk.win.Win } {
         return readable(clean(parts[parts.len() - 1]), "a Windows app")
     }
     let unused: u32 = 0
-    let size = lmk.win.Win.version_size(path, mut unused)
+    let size = lmk.win.Win.version_size(path.view_of(), mut unused)
     if size > 0 {
         let block = std.Vec.filled<u8>(size.to_u64(), 0)
-        if lmk.win.Win.version(path, 0, size, mut block.view_of_mut()) != 0 {
+        if lmk.win.Win.version(path.view_of(), 0, size, mut block.view_of_mut()) != 0 {
             let name = clean(description(block.view_of()))
             if name != "" && lmk.font.knows(name) { return name }
         }

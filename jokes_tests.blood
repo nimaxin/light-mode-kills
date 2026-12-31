@@ -1,0 +1,15 @@
+namespace lmk.jokes
+
+test "has a joke about known apps and none about others" {
+    assert about("excel").len() == 2
+    assert about("EXCEL").len() == 0
+    assert about("").len() == 0
+    assert about("my secret tool").len() == 0
+}
+
+test "every joke fits into his bubble" {
+    for app in ["excel", "winword", "outlook", "chrome", "code", "spotify", "claude", "blender", "calculatorapp", "photoshop", "taskmgr", "githubdesktop"] {
+        assert about(app).len() > 0
+        for joke in about(app) { assert lmk.font.wrap(joke, 118).len() <= 3; assert lmk.font.knows(joke) }
+    }
+}
