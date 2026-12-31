@@ -1,0 +1,9 @@
+/// Light Mode Kills (`lmk` for short): a tiny vampire who lives on your taskbar. Light mode burns him.
+namespace lmk
+
+pub fn main() -> u8 {
+    provide { std.sys.Clock.Live, std.sys.SystemFs, std.sys.SystemEnv, std.tasks.PoolTasks, std.Unsafe, lmk.win.Win } {
+        lmk.app.run()
+        0
+    }
+}

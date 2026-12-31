@@ -1,0 +1,163 @@
+namespace lmk.vlad
+
+/// A screen of 1920 by 1040 dots that is white between two places and dark everywhere else.
+fn lit(from: f64, to: f64) -> World {
+    let cells = std.Vec.filled<u8>(192 * 104, 0)
+    for i in 0..cells.len() {
+        let x = (i % 192).to_f64() * 10.0 + 5.0
+        if x >= from && x < to { cells[i] = 100 }
+    }
+    let light = lmk.light.Light { cell: 10.0, cols: 192, rows: 104, cells }
+    World { light: light.clone(), far: light }
+}
+fn wait(mut v: Vlad, w: World, secs: f64) { for _ in 0..(secs * 60.0).to_u64() { v.step(w, 1.0 / 60.0) } }
+fn start(x: f64) -> Vlad { Vlad.new(x, 1040.0, 7) }
+
+test "stays healthy and on the screen in the dark" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    let strolled = false
+    for _ in 0..36000u64 {
+        v.step(w, 1.0 / 60.0)
+        assert v.hp == 100.0
+        assert v.x >= 0.0 && v.x <= 1920.0 && v.y <= 1040.0
+        if v.mode is .Walk { strolled = true }
+        assert !(v.mode is .Run | .Ash | .Grave)
+    }
+    assert strolled
+    assert v.age > 590.0
+}
+
+test "burns to ash when there is no dark place, and rises when the light is gone" {
+    let v = start(900.0)
+    let bright = lit(0.0, 1920.0)
+    wait(mut v, bright, 5.0)
+    assert !v.dead()
+    assert v.hp < 60.0
+    wait(mut v, bright, 5.0)
+    assert v.dead()
+    let lived = v.age
+    assert lived > 6.0 && lived < 10.0
+    wait(mut v, bright, 60.0)
+    assert v.mode is .Grave
+    assert v.age == lived
+    wait(mut v, lit(0.0, 0.0), 8.0)
+    assert !v.dead()
+    assert v.hp == 100.0
+    assert v.age < 8.0
+}
+
+test "runs out of the light and gets better" {
+    for x in [700.0f64, 900.0, 1100.0] {
+        let v = start(x)
+        let w = lit(600.0, 1200.0)
+        wait(mut v, w, 9.0)
+        assert !v.dead()
+        assert v.x < 600.0 || v.x > 1200.0
+        assert v.heat < HOT
+        let hp = v.hp
+        wait(mut v, w, 20.0)
+        assert v.hp > hp || v.hp == 100.0
+    }
+}
+
+test "does not stroll into the light by himself" {
+    let v = start(300.0)
+    let w = lit(600.0, 1920.0)
+    for _ in 0..36000u64 { v.step(w, 1.0 / 60.0); assert v.hp > 85.0 }
+}
+
+test "flies to a dark window when the whole taskbar is bright" {
+    let w = lit(0.0, 1920.0)
+    // Everything above y = 500 is dark, and a window stands there.
+    for i in 0..192 * 50u64 { w.light.cells[i] = 0; w.far.cells[i] = 0 }
+    w.ledges.push(Ledge { window: 5, l: 800.0, r: 1300.0, y: 400.0 })
+    let v = start(900.0)
+    let flew = false
+    for _ in 0..600u64 { v.step(w, 1.0 / 60.0); if v.mode is .Bat { flew = true } }
+    assert flew
+    assert v.perch == 5
+    assert v.y == 400.0
+    assert !v.dead()
+}
+
+test "sunglasses keep him safe" {
+    let v = start(900.0)
+    v.shades = true
+    wait(mut v, lit(0.0, 1920.0), 120.0)
+    assert v.hp == 100.0
+}
+
+test "can be carried, thrown and dropped on a window" {
+    let w = lit(0.0, 0.0)
+    w.ledges.push(Ledge { window: 9, l: 400.0, r: 900.0, y: 600.0 })
+    let v = start(200.0)
+    v.grab()
+    v.drag(w, 600.0, 300.0)
+    wait(mut v, w, 1.0)
+    assert v.mode is .Held
+    assert v.x == 600.0
+    v.drop(w, 0.0, 0.0)
+    wait(mut v, w, 1.5)
+    assert v.perch == 9
+    assert v.y == 600.0
+    // The window closes, so he falls to the taskbar. He flew a moment ago, so he won't fly again now.
+    let empty = lit(0.0, 0.0)
+    v.flew = v.now
+    wait(mut v, empty, 2.0)
+    assert v.perch == 0
+    assert v.y == 1040.0
+    // A hard throw doesn't take him off the screen.
+    v.grab()
+    v.drag(empty, 1900.0, 500.0)
+    v.drop(empty, 90000.0, -90000.0)
+    wait(mut v, empty, 6.0)
+    assert v.x < 1920.0
+    assert v.y == 1040.0
+}
+
+test "rides on a window that moves" {
+    let w = lit(0.0, 0.0)
+    w.ledges.push(Ledge { window: 3, l: 400.0, r: 900.0, y: 600.0 })
+    let v = Vlad.new(600.0, 600.0, 7)
+    v.perch = 3
+    v.step(w, 0.01)
+    w.ledges[0] = Ledge { window: 3, l: 480.0, r: 980.0, y: 550.0 }
+    v.ride(w, 80.0)
+    v.step(w, 0.01)
+    assert v.perch == 3
+    assert v.y == 550.0
+    assert v.x >= 679.0 && v.x <= 681.0
+}
+
+test "sleeps when nobody is there and wakes up again" {
+    let w = lit(0.0, 0.0)
+    w.away = true
+    let v = start(900.0)
+    wait(mut v, w, 20.0)
+    assert v.mode is .Sleep
+    w.away = false
+    wait(mut v, w, 0.1)
+    assert v.mode is .Idle
+    assert v.speech() is .Some(_)
+}
+
+test "leaves when he is sent home" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.leave(w)
+    v.grab()
+    wait(mut v, w, 12.0)
+    assert v.gone
+}
+
+test "a light title bar under his shoes is fine" {
+    let w = lit(0.0, 0.0)
+    // The window's title bar is white from y = 600 to 640.
+    for y in 60..64u64 { for x in 40..90u64 { w.light.cells[y * 192 + x] = 100; w.far.cells[y * 192 + x] = 100 } }
+    w.ledges.push(Ledge { window: 9, l: 400.0, r: 900.0, y: 600.0 })
+    let v = Vlad.new(650.0, 600.0, 7)
+    v.perch = 9
+    v.flew = 1.0e9
+    for _ in 0..3000u64 { v.step(w, 1.0 / 60.0); assert !(v.mode is .Run); assert v.hp == 100.0; assert v.perch == 9 }
+}

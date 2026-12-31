@@ -1,0 +1,310 @@
+/// Puts Vlad on the real desktop: his window, your mouse, the light and the menu.
+namespace lmk.app
+
+const TITLE: str = "Light Mode Kills"
+/// A program that is started twice sends this to the first one.
+const HELLO: u32 = 0x8001
+/// See-through, always on top, not on the taskbar, and never takes the keyboard.
+const LOOKS: u32 = 0x08080088
+/// Only a picture, but one that feels the mouse.
+const KIND: u32 = 0x80000100
+
+const ARRIVED: [str; 3] = ["Good evening.", "I am awake.", "So. We meet again."]
+const COOL: [str; 2] = ["Deal with it.", "Light mode? What light mode?"]
+
+struct App {
+    window: u64, screen_dc: u64, dc: u64
+    bitmap: u64 = 0, bits: u64 = 0, wide: i64 = 0, high: i64 = 0
+    canvas: lmk.paint.Canvas, shown: lmk.desk.Drawn, before: lmk.desk.Drawn
+    eye: lmk.desk.Eye, screen: lmk.desk.Screen, desk: Vec<lmk.desk.Seen> = []
+    world: lmk.vlad.World, vlad: lmk.vlad.Vlad, life: lmk.life.Life
+    /// Seconds since the start.
+    now: f64 = 0.0
+    /// The window that shines on him, and the name of its app.
+    sun: u64 = 0, sun_name: str = lmk.life.WALLPAPER
+    mouse: lmk.win.Point = lmk.win.Point {}, throw_x: f64 = 0.0, throw_y: f64 = 0.0
+    /// A message that he shows even when he is dead.
+    note: str = "", note_until: f64 = 0.0
+    /// What he still wants to say, and when.
+    plans: Vec<(f64, str)> = []
+    /// A film or a game fills the screen, so he waits until it is over.
+    waiting: bool = false, visible: bool = false
+    next_windows: f64 = 0.0, next_far: f64 = 0.0
+    /// When the window under him last moved.
+    rode: f64 = -9.0
+}
+
+/// Uses the numbers of a screen as his world.
+fn App.settle(mut a: App, s: lmk.desk.Screen) {
+    a.world.z = s.z
+    a.world.left = s.left
+    a.world.right = s.right
+    a.world.ceiling = s.ceiling
+    a.world.floor = s.floor
+    a.screen = s
+}
+
+/// Reads the windows and the light. This is the slow part, so it happens a few times a second, and
+/// he looks at the whole screen only when he burns, or every few seconds.
+fn App.look(mut a: App) needs { lmk.win.Win } {
+    let z = a.world.z
+    let hot = a.vlad.heat > lmk.vlad.HOT * 0.5
+    if hot || a.now >= a.next_windows || a.vlad.perch != 0 || a.vlad.mode is .Bat | .Fall | .Held {
+        a.next_windows = a.now + 1.0
+        a.desk = lmk.desk.windows(a.window)
+        a.world.ledges = lmk.desk.ledges(a.desk, a.screen)
+        a.waiting = lmk.desk.full(a.desk, a.screen)
+    }
+    if a.waiting { return }
+    if hot || a.now >= a.next_far {
+        a.next_far = a.now + 3.0
+        a.world.far = a.eye.look(a.screen, a.screen.t, a.screen.b, a.shown, a.before)
+        a.world.light = a.world.far.clone()
+    } else { a.world.light = a.eye.look(a.screen, a.vlad.y - 40.0 * z, a.vlad.y + 12.0 * z, a.shown, a.before) }
+    if a.vlad.heat <= lmk.vlad.HOT { return }
+    let below = if a.vlad.perch != 0 { a.vlad.y + 10.0 * z } else { a.vlad.y }
+    if a.world.light.brightest(a.vlad.x - 24.0 * z, a.vlad.y - 34.0 * z, a.vlad.x + 24.0 * z, below) is .Some(at) {
+        let sun = lmk.desk.at(at.0, at.1)
+        if sun != a.sun && sun != a.window { a.sun = sun; a.sun_name = lmk.desk.app_name(sun) }
+    }
+}
+
+/// Keeps him on a window that moves.
+fn App.ride(mut a: App) needs { lmk.win.Win } {
+    if a.vlad.perch == 0 { return }
+    if lmk.desk.bounds(a.vlad.perch) is .Some(now) {
+        for i in 0..a.desk.len() {
+            let w = a.desk[i]
+            if w.id != a.vlad.perch || (now.0 == w.l && now.1 == w.t && now.2 == w.r && now.3 == w.b) { continue }
+            a.desk[i] = lmk.desk.Seen { id: w.id, l: now.0, t: now.1, r: now.2, b: now.3, maximised: w.maximised }
+            a.world.ledges = lmk.desk.ledges(a.desk, a.screen)
+            // A window that only gets wider doesn't take him along.
+            if now.0 - w.l == now.2 - w.r && lmk.win.Win.minimised(w.id) == 0 {
+                a.vlad.ride(a.world, now.0 - w.l)
+                a.rode = a.now
+                // What he knows about the light around him moves too, until he looks again.
+                a.world.light.l += now.0 - w.l
+                a.world.light.t += now.1 - w.t
+            }
+        }
+    }
+}
+
+fn App.tell(mut a: App, text: str) { a.note = text.clone(); a.note_until = a.now + 3.0 }
+
+/// Whether the mouse is on him, or on his gravestone.
+fn App.touched(a: App) -> bool {
+    let z = a.world.z
+    std.f64.abs(a.mouse.x.to_f64() - a.vlad.x) <= 11.0 * z && a.mouse.y.to_f64() >= a.vlad.y - 24.0 * z && a.mouse.y.to_f64() <= a.vlad.y + 6.0 * z
+}
+
+fn App.says(a: App) -> Option<str> {
+    if a.now < a.note_until { return .Some(a.note.clone()) }
+    if a.vlad.dead() {
+        let last = a.life.graves.len()
+        if last == 0 || a.vlad.mode is .Ash || (a.vlad.now - a.vlad.since > 7.0 && !a.touched()) { return .None }
+        return .Some(lmk.life.epitaph(a.life.graves[last - 1]))
+    }
+    a.vlad.speech()
+}
+
+/// Draws him, and shows the result if it changed.
+fn App.draw(mut a: App) needs { lmk.win.Win } {
+    let z = a.world.z.to_i64()
+    let says = a.says()
+    let talks = says is .Some(_)
+    let w = z * if talks { lmk.paint.TALK_WIDE } else { lmk.paint.WIDE }
+    let h = z * if talks { lmk.paint.TALK_HIGH } else { lmk.paint.HIGH }
+    if a.canvas.w != w || a.canvas.h != h { a.canvas = lmk.paint.Canvas.new(w, h) }
+    // The window stays on the screen, so his words do too.
+    let left = std.num.max(std.num.min(std.f64.round(a.vlad.x).to_i64() - w / 2, a.screen.r.to_i64() - w), a.screen.l.to_i64())
+    let top = std.f64.round(a.vlad.y).to_i64() + lmk.paint.BELOW * z - h
+    a.canvas.vlad(a.vlad, a.world, left, top, says)
+    if a.shown.left == left && a.shown.top == top && a.shown.canvas.dots == a.canvas.dots { return }
+    if a.wide != w || a.high != h {
+        if a.bitmap != 0 { let _ = lmk.win.Win.delete(a.bitmap) }
+        a.bitmap = lmk.win.Win.section(a.screen_dc, lmk.win.Head { w: w.to_i32(), h: 0 - h.to_i32() }, 0, mut a.bits, 0, 0)
+        a.wide = w
+        a.high = h
+    }
+    if a.bits == 0 { return }
+    lmk.win.Win.write(a.bits, a.canvas.dots.view_of(), a.canvas.dots.len() * 4)
+    let old = lmk.win.Win.select(a.dc, a.bitmap)
+    let at = lmk.win.Point { x: left.to_i32(), y: top.to_i32() }
+    let size = lmk.win.Point { x: w.to_i32(), y: h.to_i32() }
+    let _ = lmk.win.Win.layer(a.window, a.screen_dc, at, size, a.dc, lmk.win.Point {}, 0, lmk.win.Blend {}, 2)
+    let _ = lmk.win.Win.select(a.dc, old)
+    std.mem.swap(mut a.before, mut a.shown)
+    std.mem.swap(mut a.shown.canvas, mut a.canvas)
+    a.shown.left = left
+    a.shown.top = top
+}
+
+fn App.held(a: App) -> bool { a.vlad.mode is .Held }
+
+/// Carries him while the button is down, and throws him when it goes up.
+fn App.carry(mut a: App, was: lmk.win.Point, dt: f64) needs { lmk.win.Win } {
+    if !a.held() { return }
+    // Left-handed people may have swapped the buttons.
+    if lmk.win.Win.key(1) >= 0 && lmk.win.Win.key(2) >= 0 { a.drop(); return }
+    let fast = std.f64.max(dt, 0.004)
+    a.throw_x = a.throw_x * 0.7 + (a.mouse.x - was.x).to_f64() / fast * 0.3
+    a.throw_y = a.throw_y * 0.7 + (a.mouse.y - was.y).to_f64() / fast * 0.3
+    a.settle(lmk.desk.screen_at(a.mouse.x.to_f64(), a.mouse.y.to_f64()))
+    a.vlad.drag(a.world, a.mouse.x.to_f64(), a.mouse.y.to_f64())
+}
+fn App.drop(mut a: App) needs { lmk.win.Win } {
+    if !a.held() { return }
+    let _ = lmk.win.Win.uncapture()
+    a.vlad.drop(a.world, a.throw_x, a.throw_y)
+}
+
+/// The number of whole seconds he has lived, and his longest life.
+fn App.age(a: App) -> u64 { a.vlad.age.to_u64() }
+fn App.save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
+    a.life.age = if a.vlad.dead() { 0 } else { a.age() }
+    a.life.record = std.num.max(a.life.record, a.life.age)
+    a.life.sunglasses = a.vlad.shades
+    lmk.life.save(a.life)
+}
+
+fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
+    let age = if a.vlad.dead() { 0 } else { a.age() }
+    let news: Vec<str> = [if a.vlad.dead() { "Dead. He comes back when it is dark." } else { "Alive for ${lmk.life.span(age)}" }, "Longest life: ${lmk.life.span(std.num.max(a.life.record, age))}"]
+    match lmk.menu.open(a.window, news, a.vlad.shades, a.life.graves) {
+        .Nothing => {}
+        .Sunglasses => {
+            a.vlad.shades = !a.vlad.shades
+            if a.vlad.shades { a.tell(COOL[a.vlad.rng.below(2)]) } else { a.tell("Be careful with the light.") }
+            a.save()
+        }
+        .Copy { grave } => {
+            let ok = grave < a.life.graves.len() && lmk.card.copy(lmk.card.draw(a.life.graves[grave]), a.window)
+            a.tell(if ok { "Copied! Now paste it." } else { "That didn't work. Try again." })
+        }
+        .Home => { a.vlad.leave(a.world) }
+    }
+}
+
+/// Reads what the mouse did and what Windows asks.
+fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
+    let msg = lmk.win.Msg {}
+    while lmk.win.Win.peek(mut msg, 0, 0, 0, 1) != 0 {
+        match msg.message {
+            // The left button goes down, or down again quickly.
+            0x201 | 0x203 => {
+                if a.touched() && !a.vlad.dead() && !a.vlad.leaving {
+                    a.throw_x = 0.0
+                    a.throw_y = 0.0
+                    a.vlad.grab()
+                    let _ = lmk.win.Win.capture(a.window)
+                }
+            }
+            0x202 => { a.drop() }
+            0x205 => { if !a.held() { a.menu() } }
+            HELLO => { if a.vlad.dead() { a.tell("I'm already here. But dead.") } else { a.tell("I'm already here!") } }
+            // Windows asks him to close.
+            0x10 | 0x12 => { if a.waiting { a.vlad.gone = true } else { a.vlad.leave(a.world) }; continue }
+            _ => {}
+        }
+        let _ = lmk.win.Win.dispatch(msg)
+    }
+}
+
+fn today() -> str needs { std.sys.Clock } {
+    if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { "${t.date.day.to_u64()} ${std.time.month_short(t.date.month)} ${t.date.year}" } else { "" }
+}
+
+pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Unsafe } {
+    // Real dots on every screen, also when they differ.
+    let _ = lmk.win.Win.aware(0xFFFFFFFFFFFFFFFC)
+    let class = lmk.win.wide("Static")
+    let title = lmk.win.wide(TITLE)
+    let first = lmk.win.Win.find(class.view_of(), title.view_of())
+    if first != 0 { let _ = lmk.win.Win.post(first, HELLO, 0, 0); return }
+    let window = lmk.win.Win.create(LOOKS, class.view_of(), title.view_of(), KIND, 0, 0, 1, 1, 0, 0, 0, 0)
+    if window == 0 { return }
+    // A hand instead of an arrow.
+    let _ = lmk.win.Win.set_class(window, -12, lmk.win.Win.load_cursor(0, 32649))
+    lmk.menu.darken()
+
+    let mouse = lmk.win.Point {}
+    let _ = lmk.win.Win.cursor(mut mouse)
+    let screen = lmk.desk.screen_at(mouse.x.to_f64(), mouse.y.to_f64())
+    let screen_dc = lmk.win.Win.dc(0)
+    let known = lmk.life.load()
+    let life = if known is .Some(l) { l.clone() } else { lmk.life.Life {} }
+    let a = App {
+        window, screen_dc, dc: lmk.win.Win.memory_dc(screen_dc)
+        canvas: lmk.paint.Canvas.new(1, 1)
+        shown: lmk.desk.Drawn { canvas: lmk.paint.Canvas.new(1, 1), left: 0, top: 0 }
+        before: lmk.desk.Drawn { canvas: lmk.paint.Canvas.new(1, 1), left: 0, top: 0 }
+        eye: lmk.desk.Eye.new(screen_dc), screen: lmk.desk.screen_at(mouse.x.to_f64(), mouse.y.to_f64())
+        world: lmk.vlad.World {}
+        vlad: lmk.vlad.Vlad.new(screen.left + (screen.right - screen.left) * 0.7, screen.floor, std.sys.Clock.now())
+        life, mouse
+    }
+    a.settle(screen)
+    a.vlad.age = a.life.age.to_f64()
+    a.vlad.shades = a.life.sunglasses
+    if known is .None {
+        a.vlad.arrive(a.world, "Good evening. I am Vlad.")
+        a.plans = [(5.0, "I live here now."), (9.0, "Please, no light mode. It burns."), (14.0, "Right-click me any time.")]
+    } else { a.vlad.arrive(a.world, ARRIVED[a.vlad.rng.below(3)]) }
+
+    let last = std.sys.Clock.now()
+    let next_look = 0.0
+    let next_check = 0.0
+    let next_save = 60.0
+    while !a.vlad.gone {
+        let tick = std.sys.Clock.now()
+        let passed = (tick - last).to_f64() / 1.0e9
+        // After a long wait he takes a small step, not a jump.
+        let dt = std.f64.min(passed, 0.1)
+        last = tick
+        a.now += passed
+        let was = a.mouse
+        let _ = lmk.win.Win.cursor(mut a.mouse)
+        a.world.mouse_x = a.mouse.x.to_f64()
+        a.listen()
+        a.carry(was, dt)
+        if a.now >= next_check {
+            next_check = a.now + 1.0
+            if !a.held() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
+            let input = lmk.win.LastInput {}
+            let _ = lmk.win.Win.last_input(mut input)
+            let ticks = lmk.win.Win.ticks()
+            a.world.away = ticks > input.tick && ticks - input.tick > 120000
+            if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { a.world.hour = t.time.hour.to_u64() }
+            // The taskbar and other windows sometimes climb over him.
+            let _ = lmk.win.Win.place(a.window, 0xFFFFFFFFFFFFFFFF, 0, 0, 0, 0, 0x13)
+            // Another program can take his window away. Then he must not stay behind unseen.
+            if lmk.win.Win.exists(a.window) == 0 { a.vlad.gone = true }
+        }
+        // A look takes about two frames, so he does it less often while he should move smoothly.
+        let pause = if a.waiting || a.vlad.mode is .Sleep { 0.8 } else if a.held() || a.now - a.rode < 0.5 { 0.4 } else { 0.25 }
+        if a.now >= next_look { a.look(); next_look = a.now + pause }
+        if !a.waiting {
+            a.ride()
+            let lived = !a.vlad.dead()
+            a.vlad.step(a.world, dt)
+            if lived && a.vlad.dead() {
+                a.life.bury(lmk.life.Grave { killer: a.sun_name.clone(), lived: a.age(), day: today() })
+                a.save()
+            }
+            // One thing after the other, also if he had no time to talk before.
+            if a.plans.len() > 0 && a.now >= a.plans[0].0 && a.vlad.now - a.vlad.said > 4.0 && a.vlad.mode is .Idle | .Walk {
+                let text = a.plans[0].1.clone()
+                a.vlad.tell(text)
+                a.plans.drop_front(1)
+            }
+            a.draw()
+        }
+        if a.visible == a.waiting { a.visible = !a.waiting; let _ = lmk.win.Win.show(a.window, if a.visible { 4 } else { 0 }) }
+        if a.now >= next_save { next_save = a.now + 60.0; a.save() }
+        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || a.now - a.rode < 0.5 { 8 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
+        // Sleeps until something happens, but not longer than this.
+        let _ = lmk.win.Win.wait(0, 0, ms, 0x04FF, 4)
+    }
+    a.save()
+}

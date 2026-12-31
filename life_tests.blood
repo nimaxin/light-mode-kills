@@ -1,0 +1,33 @@
+namespace lmk.life
+
+test "says how long he lived in plain words" {
+    assert span(1) == "1 second"
+    assert span(12) == "12 seconds"
+    assert span(250) == "4 minutes"
+    assert span(3600) == "1 hour"
+    assert span(4330) == "1 hour 12 min"
+    assert span(9000) == "2 hours 30 min"
+    assert span(3 * 86400 + 5) == "3 days"
+}
+
+test "writes gravestones" {
+    assert epitaph(Grave { killer: "Notepad", lived: 250, day: "" }) == "Killed by Notepad in light mode. He lived 4 minutes."
+    assert epitaph(Grave { killer: "your wallpaper", lived: 8, day: "" }) == "Killed by your wallpaper. He lived 8 seconds."
+}
+
+test "remembers him, and survives a file with missing or strange parts" {
+    let l = Life { age: 30, sunglasses: true }
+    l.bury(Grave { killer: "Notepad", lived: 250, day: "31 Dec 2026" })
+    assert l.record == 250
+    assert l.age == 0
+    if (try std.json.decode<Life>(std.json.encode_pretty(l))) is .Ok(got) { assert got == l } else { assert false }
+    if (try std.json.decode<Life>("{\"record\": 9}")) is .Ok(got) { assert got.record == 9; assert got.graves.len() == 0 } else { assert false }
+    assert (try std.json.decode<Life>("not json")).is_err()
+}
+
+test "forgets the oldest graves" {
+    let l = Life {}
+    for i in 0..250u64 { l.bury(Grave { killer: "$i", lived: i, day: "" }) }
+    assert l.graves.len() == 200
+    assert l.graves[199].killer == "249"
+}

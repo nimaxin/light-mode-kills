@@ -1,0 +1,52 @@
+namespace lmk.desk
+
+const S: Screen = Screen { id: 1, l: 0.0, t: 0.0, r: 1920.0, b: 1080.0, floor: 1040.0, ceiling: 0.0, left: 0.0, right: 1920.0, z: 3.0 }
+
+test "stands only where a window's edge can be seen" {
+    // Window 1 covers the left half of window 2's edge. Window 3 touches the top of the screen.
+    let got = ledges([Seen { id: 1, l: 100.0, t: 300.0, r: 600.0, b: 700.0 }, Seen { id: 2, l: 300.0, t: 500.0, r: 1000.0, b: 900.0 }, Seen { id: 3, l: 0.0, t: 0.0, r: 1920.0, b: 1040.0, maximised: true }], S)
+    assert got.len() == 2
+    assert got[0].window == 1 && got[0].l == 100.0 && got[0].r == 600.0 && got[0].y == 300.0
+    assert got[1].window == 2 && got[1].l == 600.0 && got[1].r == 1000.0 && got[1].y == 500.0
+}
+
+test "a window in the middle leaves two places to stand" {
+    let got = ledges([Seen { id: 1, l: 500.0, t: 300.0, r: 700.0, b: 700.0 }, Seen { id: 2, l: 100.0, t: 500.0, r: 1500.0, b: 900.0 }], S)
+    assert got.len() == 3
+    assert got[1].l == 100.0 && got[1].r == 500.0
+    assert got[2].l == 700.0 && got[2].r == 1500.0
+}
+
+test "hides for films and games, not for maximised windows" {
+    let film = Seen { id: 1, l: 0.0, t: 0.0, r: 1920.0, b: 1080.0 }
+    let small = Seen { id: 2, l: 10.0, t: 10.0, r: 300.0, b: 200.0 }
+    let work = Seen { id: 3, l: 0.0, t: 0.0, r: 1920.0, b: 1040.0, maximised: true }
+    assert full([film], S)
+    assert full([small, film], S)
+    assert !full([work, film], S)
+    assert !full([small], S)
+    assert !full([], S)
+    // The taskbar hides itself, so a maximised window is as large as the screen.
+    let bare = S
+    bare.floor = 1080.0
+    let large = Seen { id: 4, l: 0.0, t: 0.0, r: 1920.0, b: 1080.0, maximised: true }
+    assert !full([large], bare)
+    assert full([large], S)
+    assert full([film], bare)
+}
+
+test "tidies app names" {
+    assert clean("Microsoft® Paint ") == "Microsoft Paint"
+    assert clean("Windows Explorer") == "File Explorer"
+    assert clean("A very long description that nobody would ever call a name") == ""
+}
+
+test "reads the name out of a version block" {
+    let block: Vec<u8> = [1, 2, 3, 4]
+    for u in lmk.win.wide("Company") { block.push_u16_le(u) }
+    for u in lmk.win.wide("FileDescription") { block.push_u16_le(u) }
+    for u in lmk.win.wide("Notepad") { block.push_u16_le(u) }
+    for u in lmk.win.wide("FileVersion") { block.push_u16_le(u) }
+    assert description(block.view_of()) == "Notepad"
+    assert description([1, 2, 3]) == ""
+}

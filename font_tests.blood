@@ -1,0 +1,20 @@
+namespace lmk.font
+
+test "measures and knows texts" {
+    assert width("") == 0
+    if rows(73) is .Some(r) { assert width("I") == wide(r) } else { assert false }
+    assert width("II") == 2 * width("I") + 1
+    assert knows("Killed by Visual Studio Code in light mode. He lived 4 min.")
+    assert !knows("微信")
+}
+
+test "breaks long lines at spaces" {
+    let got = wrap("Killed by Notepad in light mode. He lived 4 min.", 118)
+    assert got.len() >= 2
+    for l in got { assert width(l) <= 118 }
+    assert std.text.join(got, " ") == "Killed by Notepad in light mode. He lived 4 min."
+    // The lines are about equally long.
+    assert wrap("Please, no light mode. It burns.", 118)[1] == "It burns." || width(wrap("Please, no light mode. It burns.", 118)[1]) > 50
+    assert wrap("Hi", 118).len() == 1
+    assert wrap("", 118).len() == 0
+}

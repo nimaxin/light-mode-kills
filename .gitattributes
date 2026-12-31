@@ -1,0 +1,4 @@
+# The same line endings for everyone. Windows needs its own in .cmd files.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.ico binary

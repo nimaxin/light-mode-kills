@@ -1,0 +1,342 @@
+/// Every picture, one letter for each dot. `colour` says what a letter looks like, and a point is
+/// see-through. Change a letter here and he looks different.
+namespace lmk.art
+
+/// Standing and looking straight at you.
+pub const STAND: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssswwwsssswwwsssq..",
+    ".qsssswewsssswewssssq.",
+    ".qqdsswewsssswewssdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdssswsswsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// Standing and looking to the right.
+pub const LOOK: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssswwwsssswwwsssq..",
+    ".qsssswwesssswwessssq.",
+    ".qqdsswwesssswwessdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdssswsswsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// One step to the right.
+pub const STEP: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssswwwsssswwwsssq..",
+    ".qsssswwesssswwessssq.",
+    ".qqdsswwesssswwessdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdssswsswsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqkkkqqqqkkkqqqqq.",
+    ".....qkkkkq..qkkkq....",
+    "......qqqq....qqq.....",
+]
+
+/// Eyes shut: blinking and sleeping.
+pub const SHUT: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qksssssssssssskq...",
+    "..qssssssssssssssssq..",
+    ".qssssssssssssssssssq.",
+    ".qqdsskkksssskkkssdqq.",
+    "qCqqssssssssssssssqqCq",
+    "qCrqdsssssmmsssssdqrCq",
+    "qCRrqdssssssssssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// Back in the dark.
+pub const HAPPY: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssskksssskkq...",
+    "...qksssssssssssskq...",
+    "..qssssssssssssssssq..",
+    ".qssssskssssssksssssq.",
+    ".qqdssksksssskskssdqq.",
+    "qCqqssssmssssmssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdssswsswsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// Arms up.
+pub const PANIC: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    ".qq.qkkkkkhhkkkkkq.qq.",
+    "qssqkkkkhhhhhhkkkkqssq",
+    "qssqkkkkkkkkkkkkkkqssq",
+    "qvvqkksssskksssskkqvvq",
+    "qvvqkswwwsssswwwskqvvq",
+    "qvvvsswwwsssswwwssvvvq",
+    ".qvvsswewsssswewssvvq.",
+    ".qvvsswwwsssswwwssvvq.",
+    "qCqqssssswmmwsssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdsssmppmsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// Arms up, running.
+pub const PANIC_STEP: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    ".qq.qkkkkkhhkkkkkq.qq.",
+    "qssqkkkkhhhhhhkkkkqssq",
+    "qssqkkkkkkkkkkkkkkqssq",
+    "qvvqkksssskksssskkqvvq",
+    "qvvqkswwwsssswwwskqvvq",
+    "qvvvsswwwsssswwwssvvvq",
+    ".qvvsswewsssswewssvvq.",
+    ".qvvsswwwsssswwwssvvq.",
+    "qCqqssssswmmwsssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdsssmppmsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqkkkqqqqkkkqqqqq.",
+    ".....qkkkkq..qkkkq....",
+    "......qqqq....qqq.....",
+]
+
+/// Behind his cape.
+pub const HIDE: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    "....qkkkkkhhkkkkkq....",
+    "...qkkkkhhhhhhkkkkq...",
+    "...qkkkkkkkkkkkkkkq...",
+    "...qkksssssssssskkq...",
+    "...qkskkksssskkkskq...",
+    "..qssswewsssswewsssq..",
+    ".qsssswewsssswewssssq.",
+    "qcCCCCCCCCCCCCCCCCCCcq",
+    "qcCCCCCCCCrrCCCCCCCCcq",
+    "qccCCCCCCCrrCCCCCCCccq",
+    "qccCCCCCCCrrCCCCCCCccq",
+    "qccCCCCCCCrrCCCCCCCccq",
+    "qccCCCCCCCrrCCCCCCCccq",
+    "qcccCCCCCCrrCCCCCCcccq",
+    "qcccCCCCCCrrCCCCCCcccq",
+    "qcccCCCCCCrrCCCCCCcccq",
+    "qccccCCCCCrrCCCCCccccq",
+    "qccccCCCCCrrCCCCCccccq",
+    "qcccccCCCCrrCCCCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
+/// As a bat, wings up.
+pub const BAT_UP: [str; 10] = [
+    ".q.......q..q.......q.",
+    "qcq.....qkqqkq.....qcq",
+    "qccq....qkkkkqq...qccq",
+    "qcCcqq.qkeekeekqqqqcCq",
+    "qcCCccqqkkkkkkqqccCCcq",
+    ".qcCCCcckkwkwkccCCCcq.",
+    "..qcCccCCkkkkCCccCcq..",
+    "...qcqqqcCkkCcqqqcq...",
+    "....q...qqqkqq...q....",
+    "...........q..........",
+]
+
+/// As a bat, wings down.
+pub const BAT_DOWN: [str; 10] = [
+    ".........q..q.........",
+    "........qkqqkq........",
+    "........qkkkkq........",
+    "....qqqqkeekeeqqqq....",
+    "...qcccqkkkkkkqcccq...",
+    "..qcCCCcCwkkwCcCCCcq..",
+    ".qcCCcCCCCkkCCCCcCCcq.",
+    ".qcCcqcCcqkkqcCcqcCcq.",
+    ".qcqq.qcq.qq.qcq.qqcq.",
+    "..q....q......q....q..",
+]
+
+/// What is left of him.
+pub const ASH: [str; 8] = [
+    "..........qq..........",
+    "........qqggqq........",
+    ".......qggggggq.......",
+    ".....qqggkggkggqq.....",
+    "...qqggggggggggGgqq...",
+    "..qggggGggggggGggggq..",
+    ".qggGggggggGgggggGggq.",
+    "..qqqqqqqqqqqqqqqqqq..",
+]
+
+/// His gravestone.
+pub const GRAVE: [str; 19] = [
+    ".......qqqqqqqq.......",
+    ".....qqggggggggqq.....",
+    "....qggggggggggggq....",
+    "...qgggggggggggggGq...",
+    "..qggggggggggggggGGq..",
+    "..qgggGGGggGgGGggGGq..",
+    "..qgggGgGggGgGgGgGGq..",
+    "..qgggGGgggGgGGggGGq..",
+    "..qgggGgGggGgGgggGGq..",
+    "..qggggggggggggggGGq..",
+    "..qgggggggGGgggggGGq..",
+    "..qgggggggGGgggggGGq..",
+    "..qgggggGGGGGGgggGGq..",
+    "..qgggggggGGgggggGGq..",
+    "..qgggggggGGgggggGGq..",
+    "..qgggggggGGgggggGGq..",
+    "..qggggggggggggggGGq..",
+    ".qGGGGGGGGGGGGGGGGGGq.",
+    "..qqqqqqqqqqqqqqqqqq..",
+]
+
+/// Sunglasses, drawn on top of his face.
+pub const SHADES: [str; 24] = [
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "....kkkkkkkkkkkkkk....",
+    ".....kwkkk..kwkkk.....",
+    ".....kkkkk..kkkkk.....",
+    "......kkk....kkk......",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+    "......................",
+]
+
+/// The colour of a letter as 0xAARRGGBB, or 0 for see-through.
+pub fn colour(letter: u8) -> u32 {
+    match letter {
+        107 => 0xFF231A3D // k: hair, shoes
+        104 => 0xFF4B3B7A // h: shine in the hair
+        115 => 0xFFDCCDF0 // s: skin
+        100 => 0xFFB49FD4 // d: skin in the shade
+        119 => 0xFFFFFFFF // w: eyes, teeth, shirt
+        101 => 0xFFE5173F // e: eyes
+        99 => 0xFF3A2560 // c: cape, dark side
+        67 => 0xFF57388C // C: cape
+        114 => 0xFFE5173F // r: cape, inside
+        82 => 0xFFA30F30 // R: cape, inside in the shade
+        118 => 0xFF1A1330 // v: trousers
+        98 => 0xFFFF4D6D // b: bow tie
+        103 => 0xFF8B8FA3 // g: stone and ash
+        71 => 0xFF5D6178 // G: stone in the shade
+        109 => 0xFF7A1230 // m: mouth
+        112 => 0xFFF7A8C0 // p: tongue
+        113 => 0xFFF7F2FF // q: the light line around him
+        _ => 0
+    }
+}

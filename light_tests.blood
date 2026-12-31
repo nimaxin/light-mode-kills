@@ -1,0 +1,29 @@
+namespace lmk.light
+
+test "only what is almost white burns" {
+    assert glare(0xFFFFFFFF) == 100
+    assert glare(0xFFF3F3F3) == 100
+    assert glare(0xFF808080) == 0
+    assert glare(0xFF1E1E1E) == 0
+    assert glare(0xFF0078D4) == 0
+}
+
+test "averages a part of the screen and skips what he covers" {
+    // Three cells wide, two high: the right column is bright and one cell is Vlad's.
+    let g = Light { cell: 10.0, cols: 3, rows: 2, cells: [0, 0, 100, 0, UNKNOWN, 100] }
+    assert g.mean(20.0, 0.0, 30.0, 20.0) == 1.0
+    assert g.mean(0.0, 0.0, 20.0, 20.0) == 0.0
+    assert g.mean(0.0, 0.0, 30.0, 20.0) == 0.4
+    // Outside the screen there is no light.
+    assert g.mean(-50.0, -50.0, -20.0, -20.0) == 0.0
+    assert g.mean(100.0, 0.0, 200.0, 20.0) == 0.0
+}
+
+test "finds where the light comes from" {
+    let g = Light { l: 100.0, t: 200.0, cell: 10.0, cols: 3, rows: 2, cells: [0, 0, 60, 0, 0, 100] }
+    match g.brightest(100.0, 200.0, 130.0, 220.0) {
+        .Some(at) => { assert at.0 == 125.0; assert at.1 == 215.0 }
+        .None => { assert false }
+    }
+    assert g.brightest(100.0, 200.0, 120.0, 220.0) is .None
+}

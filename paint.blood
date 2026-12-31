@@ -1,0 +1,208 @@
+/// Draws Vlad and everything around him.
+namespace lmk.paint
+
+/// A picture in memory. Colours are 0xAARRGGBB and already multiplied by how solid they are, which
+/// is how Windows wants them.
+pub struct Canvas { w: i64, h: i64, dots: Vec<u32> }
+
+const INK: u32 = 0xFF140D26
+const PAPER: u32 = 0xFFF7F2FF
+const RED: u32 = 0xFFE5173F
+const ORANGE: u32 = 0xFFFF8A1F
+const YELLOW: u32 = 0xFFFFD84A
+const GREY: u32 = 0xFFA79CC6
+
+/// The window he is drawn in, in dots of his picture. A speech bubble needs a larger one.
+pub const WIDE: i64 = 60
+pub const HIGH: i64 = 56
+pub const TALK_WIDE: i64 = 150
+pub const TALK_HIGH: i64 = 72
+/// How much of that is below his feet.
+pub const BELOW: i64 = 6
+
+pub fn Canvas.new(w: i64, h: i64) -> Canvas { Canvas { w, h, dots: std.Vec.filled<u32>((w * h).to_u64(), 0) } }
+
+/// The same colour, but see-through. `solid` goes from 0 to 255.
+pub fn faded(colour: u32, solid: u32) -> u32 {
+    (solid << 24) | ((((colour >> 16) & 255) * solid / 255) << 16) | ((((colour >> 8) & 255) * solid / 255) << 8) | ((colour & 255) * solid / 255)
+}
+fn over(top: u32, under: u32) -> u32 {
+    let keep = 255 - (top >> 24)
+    if keep == 0 || under == 0 { return top }
+    top + ((((under >> 24) & 255) * keep / 255) << 24) + ((((under >> 16) & 255) * keep / 255) << 16) + ((((under >> 8) & 255) * keep / 255) << 8) + (under & 255) * keep / 255
+}
+
+pub fn Canvas.rect(mut c: Canvas, x: i64, y: i64, w: i64, h: i64, colour: u32) {
+    let l = std.num.max(x, 0)
+    let r = std.num.min(x + w, c.w)
+    if l >= r { return }
+    for row in std.num.max(y, 0)..std.num.max(std.num.min(y + h, c.h), 0) {
+        for i in (row * c.w + l).to_u64()..(row * c.w + r).to_u64() { c.dots[i] = over(colour, c.dots[i]) }
+    }
+}
+
+/// His skin and clothes after too much light. `toast` goes from 0 to 100. His eyes stay white.
+fn toasted(letter: u8, toast: u32) -> u32 {
+    let colour = lmk.art.colour(letter)
+    if toast == 0 || letter == 113 || letter == 119 || letter == 101 { return colour }
+    let keep = 100 - toast * 7 / 10
+    0xFF000000 | ((((colour >> 16) & 255) * keep + 38 * (100 - keep)) / 100 << 16) | ((((colour >> 8) & 255) * keep + 26 * (100 - keep)) / 100 << 8) | (((colour & 255) * keep + 30 * (100 - keep)) / 100)
+}
+
+/// Draws a picture from art.blood with its top left corner at (x, y). Nothing goes below `ground`.
+pub fn Canvas.picture(mut c: Canvas, art: [str], x: i64, y: i64, z: i64, flip: bool, ground: i64, toast: u32) {
+    for row in 0..art.len() {
+        let top = y + row.to_i64() * z
+        if top >= ground { break }
+        let line = art[row]
+        for i in 0..line.len() {
+            let letter = line.byte(if flip { line.len() - 1 - i } else { i })
+            if letter != 46 { c.rect(x + i.to_i64() * z, top, z, z, toasted(letter, toast)) }
+        }
+    }
+}
+
+pub fn Canvas.text(mut c: Canvas, s: str, x: i64, y: i64, z: i64, colour: u32) {
+    let at = x
+    for i in 0..s.len() {
+        if lmk.font.rows(s.byte(i)) is .Some(rows) {
+            let dx: i64 = 0
+            let dy: i64 = 0
+            for k in 0..rows.len() {
+                match rows.byte(k) {
+                    47 => { dx = 0; dy += 1 }
+                    35 => { c.rect(at + dx * z, y + dy * z, z, z, colour); dx += 1 }
+                    _ => { dx += 1 }
+                }
+            }
+            at += (lmk.font.wide(rows) + 1) * z
+        }
+    }
+}
+
+/// Whether he drew something within `l..r` and `t..b` of the canvas.
+pub fn Canvas.touched(c: Canvas, l: i64, t: i64, r: i64, b: i64) -> bool {
+    let left = std.num.max(l, 0)
+    let right = std.num.min(r, c.w)
+    if left >= right { return false }
+    for row in std.num.max(t, 0)..std.num.max(std.num.min(b, c.h), 0) {
+        for i in (row * c.w + left).to_u64()..(row * c.w + right).to_u64() { if c.dots[i] != 0 { return true } }
+    }
+    false
+}
+
+/// How large letters are next to a picture whose dots are `z` wide.
+pub fn letters(z: i64) -> i64 { std.num.max((z * 2 + 1) / 3, 1) }
+
+/// Which picture shows him right now, and whether it is mirrored.
+fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> (Vec<str>, bool) {
+    let ms = (v.now * 1000.0).to_i64()
+    let back = v.dir < 0.0
+    match v.mode {
+        .Walk => if ms / 200 % 2 == 0 { (lmk.art.STEP.to_vec(), back) } else { (lmk.art.LOOK.to_vec(), back) }
+        .Run => if ms / 90 % 2 == 0 { (lmk.art.PANIC_STEP.to_vec(), back) } else { (lmk.art.PANIC.to_vec(), back) }
+        .Held => if ms / 160 % 2 == 0 { (lmk.art.PANIC_STEP.to_vec(), back) } else { (lmk.art.PANIC.to_vec(), back) }
+        .Fall => (lmk.art.PANIC.to_vec(), back)
+        .Hide => (lmk.art.HIDE.to_vec(), false)
+        .Sleep => (lmk.art.SHUT.to_vec(), false)
+        .Bat => if ms / 110 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
+        .Ash => (lmk.art.ASH.to_vec(), false)
+        .Grave => (lmk.art.GRAVE.to_vec(), false)
+        .Idle => {
+            if ms % 3400 < 140 { (lmk.art.SHUT.to_vec(), false) }
+            else if v.now - v.glad < 1.4 { (lmk.art.HAPPY.to_vec(), false) }
+            else if std.f64.abs(w.mouse_x - v.x) > 14.0 * w.z { (lmk.art.LOOK.to_vec(), w.mouse_x < v.x) }
+            else { (lmk.art.STAND.to_vec(), false) }
+        }
+    }
+}
+
+/// Little flames on his head, shoulders and hands.
+fn Canvas.flames(mut c: Canvas, art: [str], x: i64, y: i64, z: i64, flip: bool, now: f64, heat: f64) {
+    let across = art[0].len()
+    for i in 1..across - 1 {
+        for row in 0..art.len() {
+            let dot = art[row].byte(if flip { across - 1 - i } else { i })
+            // Skip what is see-through and the light line around him.
+            if dot == 46 || dot == 113 { continue }
+            let k = i.to_f64()
+            let wave = 0.62 + 0.34 * std.f64.sin(now * 13.0 + k * 0.95) + 0.3 * std.f64.sin(now * 21.0 - k * 1.6)
+            let tall = std.f64.round(std.f64.clamp(wave, 0.12, 1.1) * (3.0 + heat * 8.0)).to_i64()
+            for j in 0..tall {
+                let colour = if j * 5 < tall * 2 { YELLOW } else if j * 4 < tall * 3 { ORANGE } else { RED }
+                c.rect(x + i.to_i64() * z, y + (row.to_i64() - 1 - j) * z, z, z, colour)
+            }
+            break
+        }
+    }
+}
+
+fn Canvas.bit(mut c: Canvas, b: lmk.vlad.Bit, x: i64, y: i64, z: i64) {
+    match b.kind {
+        .Snore => { let s = letters(z); c.text("z", x + s, y + s, s, INK); c.text("z", x, y, s, PAPER) }
+        .Smoke => { c.rect(x, y, b.size * z, b.size * z, faded(GREY, if b.life > 0.25 { 230 } else { 115 })) }
+        .Spark => { c.rect(x, y, b.size * z, b.size * z, faded(if b.life > 0.5 { YELLOW } else { ORANGE }, if b.life > 0.25 { 230 } else { 115 })) }
+    }
+}
+
+/// What he says. The bubble floats `up` dots above his feet, or beside him if there is no room.
+/// `ceiling` is the top of the screen on this canvas.
+fn Canvas.bubble(mut c: Canvas, text: str, x: i64, y: i64, up: i64, z: i64, ceiling: i64, angry: bool) {
+    let s = letters(z)
+    let lines = lmk.font.wrap(text, 118)
+    let most: i64 = 0
+    for l in lines { most = std.num.max(most, lmk.font.width(l)) }
+    let row = (lmk.font.HEIGHT + 4) * s
+    let w = most * s + 8 * z
+    let h = lines.len().to_i64() * row - 2 * s + 5 * z
+    let above = y - up * z - h - 3 * z
+    let beside = above - z < ceiling
+    let left = if !beside { x - w / 2 } else if x > c.w / 2 { x - 15 * z - w } else { x + 15 * z }
+    let l = std.num.max(std.num.min(left, c.w - w - 2 * z), 2 * z)
+    let t = if beside { std.num.max(y - 24 * z, ceiling + 2 * z) } else { above }
+    c.rect(l, t - z, w, h + 2 * z, INK)
+    c.rect(l - z, t, w + 2 * z, h, INK)
+    if !beside { c.rect(x - 2 * z, t + h, 4 * z, 2 * z, INK); c.rect(x - z, t + h + 2 * z, 2 * z, z, INK) }
+    c.rect(l, t, w, h, PAPER)
+    if !beside { c.rect(x - z, t + h - z, 2 * z, 3 * z, PAPER) }
+    for i in 0..lines.len() {
+        let line = lines[i].clone()
+        c.text(line, l + (w - lmk.font.width(line) * s) / 2, t + 3 * z + i.to_i64() * row - s, s, if angry { 0xFFC4102F } else { INK })
+    }
+}
+
+/// Draws him on an empty canvas whose top left corner is at (left, top) of the screen.
+pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64, top: i64, says: Option<str>) {
+    std.slice.fill(mut c.dots.view_of_mut(), 0)
+    let z = w.z.to_i64()
+    let x = std.f64.round(v.x).to_i64() - left
+    let y = std.f64.round(v.y).to_i64() - top
+    for b in v.bits { c.bit(b, std.f64.round(b.x).to_i64() - left, std.f64.round(b.y).to_i64() - top, z) }
+    let (art, flip) = pose(v, w)
+    let wide = art[0].len().to_i64() * z
+    let high = art.len().to_i64() * z
+    let hot = v.heat > lmk.vlad.HOT && !v.dead()
+    let shake = if hot { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
+    let l = x - wide / 2 + shake
+    // The light line under his shoes covers the edge he stands on.
+    let ground = if v.mode is .Bat { y } else { y + z }
+    // A gravestone grows out of the ground.
+    let hidden = if v.mode is .Grave { (std.f64.clamp(1.0 - (v.now - v.since) / 0.5, 0.0, 1.0) * high.to_f64()).to_i64() / z * z } else { 0 }
+    let t = ground - high + hidden
+    if !(v.mode is .Bat | .Fall | .Held) { c.rect(l + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
+    if hot { c.flames(art, l, t, z, flip, v.now, v.heat) }
+    let toast = if v.dead() { 0u32 } else { std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32() }
+    c.picture(art, l, t, z, flip, ground, toast)
+    if v.shades && !(v.mode is .Bat | .Hide | .Ash | .Grave) { c.picture(lmk.art.SHADES, l, t, z, flip, ground, 0) }
+    if v.hp < 99.0 && !v.dead() {
+        // His health is under his feet, where the flames don't hide it.
+        let bar = y + 3 * z
+        let full = 18 * z
+        c.rect(x - full / 2 - z, bar - z, full + 2 * z, 3 * z, INK)
+        c.rect(x - full / 2, bar, full, z, PAPER)
+        c.rect(x - full / 2, bar, (full.to_f64() * v.hp / 100.0).to_i64(), z, RED)
+    }
+    let up = if v.mode is .Bat { 13 } else if v.dead() { 21 } else if hot { 35 } else { 26 }
+    let ceiling = std.f64.round(w.ceiling).to_i64() - top
+    if says is .Some(text) { c.bubble(text, x, y, up, z, ceiling, hot) }
+}

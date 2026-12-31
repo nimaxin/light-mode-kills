@@ -1,0 +1,247 @@
+/// What is on the screen: the monitor he lives on, the windows, their light and their names.
+namespace lmk.desk
+
+/// The monitor he lives on. `z` is how many real dots each dot of his picture takes, so that he is
+/// as big on a sharp screen as on any other.
+@derive(Copy)
+pub struct Screen { id: u64, l: f64, t: f64, r: f64, b: f64, floor: f64, ceiling: f64, left: f64, right: f64, z: f64 }
+
+/// A window you can see, in the order they lie on the desk, top first.
+@derive(Copy)
+pub struct Seen { id: u64, l: f64, t: f64, r: f64, b: f64, maximised: bool = false }
+
+const DWM_BOUNDS: u32 = 9
+const DWM_CLOAKED: u32 = 14
+const EX_STYLE: i32 = -20
+/// Click-through windows, and small helper windows that never get the keyboard.
+const GHOST: u64 = 0x20 | 0x08000000
+const LAYERED: u64 = 0x80000
+
+pub fn screen_at(x: f64, y: f64) -> Screen needs { lmk.win.Win } {
+    let id = lmk.win.Win.monitor(lmk.win.Point { x: x.to_i32(), y: y.to_i32() }, 2)
+    let m = lmk.win.Monitor {}
+    let _ = lmk.win.Win.monitor_info(id, mut m)
+    let across: u32 = 96
+    let down: u32 = 96
+    let _ = lmk.win.Win.dpi(id, 0, mut across, mut down)
+    Screen {
+        id, l: m.l.to_f64(), t: m.t.to_f64(), r: m.r.to_f64(), b: m.b.to_f64()
+        floor: m.free_b.to_f64(), ceiling: m.free_t.to_f64(), left: m.free_l.to_f64(), right: m.free_r.to_f64()
+        z: std.f64.max(2.0, std.f64.floor(across.to_f64() / 32.0))
+    }
+}
+
+/// Where a window's visible edge is right now.
+pub fn bounds(window: u64) -> Option<(f64, f64, f64, f64)> needs { lmk.win.Win } {
+    let r = lmk.win.Rect {}
+    if lmk.win.Win.bounds(window, DWM_BOUNDS, mut r, 16) != 0 { return .None }
+    .Some((r.l.to_f64(), r.t.to_f64(), r.r.to_f64(), r.b.to_f64()))
+}
+
+fn class_of(window: u64) -> str needs { lmk.win.Win } {
+    let name: [u16; 128] = [0; 128]
+    let len = lmk.win.Win.class(window, mut name, 128)
+    std.utf16.utf16_to_utf8_lossy(name[0..std.num.max(len, 0).to_u64()])
+}
+
+/// Whether a window is the wallpaper or the taskbar.
+fn desktop(window: u64) -> bool needs { lmk.win.Win } { class_of(window) is "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" }
+
+/// Whether a window is see-through. Some programs keep an empty one open all the time, and nobody
+/// knows that it is there. Pop-ups with holes and soft edges count too, because their real shape is a secret.
+fn airy(window: u64) -> bool needs { lmk.win.Win } {
+    if lmk.win.Win.style(window, EX_STYLE) & LAYERED == 0 { return false }
+    let key: u32 = 0
+    let solid: u8 = 255
+    let flags: u32 = 0
+    lmk.win.Win.layered(window, mut key, mut solid, mut flags) == 0 || (flags & 2 != 0 && solid < 40)
+}
+
+/// All windows you can see except his own.
+pub fn windows(mine: u64) -> Vec<Seen> needs { lmk.win.Win } {
+    let out: Vec<Seen> = []
+    let w = lmk.win.Win.top(0)
+    // Windows can close while we look, so don't trust the list to end.
+    for _ in 0..4000u64 {
+        if w == 0 { break }
+        let hidden: u32 = 0
+        if w != mine && lmk.win.Win.visible(w) != 0 && lmk.win.Win.minimised(w) == 0
+            && lmk.win.Win.style(w, EX_STYLE) & GHOST == 0 && !airy(w)
+            && (lmk.win.Win.cloaked(w, DWM_CLOAKED, mut hidden, 4) != 0 || hidden == 0) {
+            if bounds(w) is .Some(at) {
+                if at.2 - at.0 >= 40.0 && at.3 - at.1 >= 30.0 {
+                    if !desktop(w) { out.push(Seen { id: w, l: at.0, t: at.1, r: at.2, b: at.3, maximised: lmk.win.Win.maximised(w) != 0 }) }
+                }
+            }
+        }
+        w = lmk.win.Win.next(w, 2)
+    }
+    out
+}
+
+/// The parts of window edges he can stand on: not covered by another window, wide enough for him,
+/// and with enough room above.
+pub fn ledges(windows: Vec<Seen>, s: Screen) -> Vec<lmk.vlad.Ledge> {
+    let out: Vec<lmk.vlad.Ledge> = []
+    for i in 0..windows.len() {
+        let w = windows[i]
+        if w.t < s.ceiling + 20.0 * s.z || w.t > s.floor - 10.0 * s.z { continue }
+        let parts: Vec<(f64, f64)> = [(std.f64.max(w.l, s.left), std.f64.min(w.r, s.right))]
+        for j in 0..i {
+            let over = windows[j]
+            if over.t > w.t || over.b <= w.t { continue }
+            let rest: Vec<(f64, f64)> = []
+            for p in parts {
+                if over.l > p.0 { rest.push((p.0, std.f64.min(p.1, over.l))) }
+                if over.r < p.1 { rest.push((std.f64.max(p.0, over.r), p.1)) }
+            }
+            parts = rest
+        }
+        for p in parts { if p.1 - p.0 >= 26.0 * s.z { out.push(lmk.vlad.Ledge { window: w.id, l: p.0, r: p.1, y: w.t }) } }
+    }
+    out
+}
+
+/// Whether a film or a game fills his whole screen. The top window decides, but not a small one.
+/// A maximised window leaves the taskbar free, or it is only as large if the taskbar hides itself.
+pub fn full(windows: Vec<Seen>, s: Screen) -> bool {
+    let bar = s.floor < s.b || s.ceiling > s.t || s.left > s.l || s.right < s.r
+    for w in windows {
+        let across = std.f64.min(w.r, s.r) - std.f64.max(w.l, s.l)
+        let down = std.f64.min(w.b, s.b) - std.f64.max(w.t, s.t)
+        if across <= 0.0 || down <= 0.0 || across * down < (s.r - s.l) * (s.b - s.t) / 4.0 { continue }
+        return (bar || !w.maximised) && across >= s.r - s.l && down >= s.b - s.t
+    }
+    false
+}
+
+/// The window you would click at a place on the screen, or 0 for the wallpaper.
+pub fn at(x: f64, y: f64) -> u64 needs { lmk.win.Win } {
+    let w = lmk.win.Win.whole(lmk.win.Win.under(lmk.win.Point { x: x.to_i32(), y: y.to_i32() }), 2)
+    if desktop(w) { 0 } else { w }
+}
+
+/// Turns a program's own description of itself into a name for a gravestone.
+pub fn clean(name: str) -> str {
+    let out = name.clone()
+    for sign in ["®", "™", "©", "\u{200e}"] { out = std.text.replace(out, sign, "") }
+    out = std.text.trim(out)
+    if out == "Windows Explorer" { return "File Explorer" }
+    if out.len() > 40 { "" } else { out }
+}
+
+/// Reads the FileDescription out of a version block, such as "Notepad" for notepad.exe.
+pub fn description(block: [u8]) -> str {
+    let units: Vec<u16> = []
+    let i: u64 = 0
+    while i + 1 < block.len() { units.push(block[i].to_u16() | (block[i + 1].to_u16() << 8)); i += 2 }
+    let key = lmk.win.wide("FileDescription")
+    let at: u64 = 0
+    while at + key.len() < units.len() {
+        let same = true
+        for k in 0..key.len() { if units[at + k] != key[k] { same = false; break } }
+        if same {
+            let from = at + key.len()
+            // Zeros fill the gap to the text. A text without letters has only those.
+            while from < units.len() && from < at + key.len() + 2 && units[from] == 0 { from += 1 }
+            let to = from
+            while to < units.len() && units[to] != 0 { to += 1 }
+            return std.utf16.utf16_to_utf8_lossy(units[from..to])
+        }
+        at += 1
+    }
+    ""
+}
+
+/// The name of the app a window belongs to. It never uses the title of a page or a document,
+/// because people share gravestones.
+pub fn app_name(window: u64) -> str needs { lmk.win.Win } {
+    if window == 0 { return lmk.life.WALLPAPER }
+    let pid: u32 = 0
+    let _ = lmk.win.Win.owner(window, mut pid)
+    let process = lmk.win.Win.open(0x1000, 0, pid)
+    if process == 0 { return "a secret app" }
+    let path: [u16; 1024] = [0; 1024]
+    let len: u32 = 1023
+    let ok = lmk.win.Win.image(process, 0, mut path, mut len)
+    let _ = lmk.win.Win.close(process)
+    if ok == 0 { return "a secret app" }
+    let whole = std.utf16.utf16_to_utf8_lossy(path[0..len.to_u64()])
+    let file = if (try std.text.rfind(whole, "\\")) is .Ok(i) { whole[i + 1..whole.len()].clone() } else { whole.clone() }
+    if std.text.ends_with(std.text.lower(file), ".exe") { file = file[0..file.len() - 4].clone() }
+    // Store apps share one host program, but the last part of their title is their name.
+    if file == "ApplicationFrameHost" {
+        let title: [u16; 256] = [0; 256]
+        let n = lmk.win.Win.title(window, mut title, 256)
+        let parts = std.text.split(std.utf16.utf16_to_utf8_lossy(title[0..std.num.max(n, 0).to_u64()]), "- ")
+        return readable(clean(parts[parts.len() - 1]), "a Windows app")
+    }
+    let unused: u32 = 0
+    let size = lmk.win.Win.version_size(path, mut unused)
+    if size > 0 {
+        let block = std.Vec.filled<u8>(size.to_u64(), 0)
+        if lmk.win.Win.version(path, 0, size, mut block.view_of_mut()) != 0 {
+            let name = clean(description(block.view_of()))
+            if name != "" && lmk.font.knows(name) { return name }
+        }
+    }
+    readable(file, "a secret app")
+}
+fn readable(name: str, otherwise: str) -> str { if name != "" && lmk.font.knows(name) { name.clone() } else { otherwise.clone() } }
+
+/// Looks at the brightness of a screen through a tiny copy of it, with one dot for each cell. The
+/// copy is thrown away at once, and it is never saved or sent.
+pub struct Eye { screen: u64, small: u64, bitmap: u64 = 0, bits: u64 = 0, cols: i64 = 0, rows: i64 = 0 }
+
+pub fn Eye.new(screen: u64) -> Eye needs { lmk.win.Win } { Eye { screen, small: lmk.win.Win.memory_dc(screen) } }
+
+/// The light between two heights of the screen. A small part is much less work than all of it.
+/// `shown` and `before` are what he covers now and what he covered a moment ago. His own white eyes
+/// must not burn him.
+pub fn Eye.look(mut e: Eye, s: Screen, from: f64, to: f64, shown: Drawn, before: Drawn) -> lmk.light.Light needs { lmk.win.Win } {
+    let cell = std.f64.round(s.z * 10.0 / 3.0)
+    let cols = std.f64.ceil((s.r - s.l) / cell).to_i64()
+    let rows = std.f64.ceil((s.b - s.t) / cell).to_i64()
+    if cols != e.cols || rows != e.rows {
+        if e.bitmap != 0 { let _ = lmk.win.Win.delete(e.bitmap) }
+        e.bitmap = lmk.win.Win.section(e.screen, lmk.win.Head { w: cols.to_i32(), h: 0 - rows.to_i32() }, 0, mut e.bits, 0, 0)
+        e.cols = cols
+        e.rows = rows
+    }
+    let first = std.num.clamp(std.f64.floor((from - s.t) / cell).to_i64(), 0, rows)
+    let many = std.num.clamp(std.f64.ceil((to - s.t) / cell).to_i64(), first, rows) - first
+    let top = s.t + first.to_f64() * cell
+    if many == 0 || e.bits == 0 { return lmk.light.Light {} }
+    let old = lmk.win.Win.select(e.small, e.bitmap)
+    let _ = lmk.win.Win.stretch_mode(e.small, 3)
+    let seen = lmk.win.Win.stretch(e.small, 0, 0, cols.to_i32(), many.to_i32(), e.screen, s.l.to_i32(), top.to_i32(), (cols * cell.to_i64()).to_i32(), (many * cell.to_i64()).to_i32(), 0x00CC0020)
+    let _ = lmk.win.Win.finish()
+    let _ = lmk.win.Win.select(e.small, old)
+    // Windows shows nothing to anyone while the screen is locked. Then it is simply dark.
+    if seen == 0 { return lmk.light.Light {} }
+    let count = (cols * many).to_u64()
+    let dots = std.Vec.filled<u32>(count, 0)
+    lmk.win.Win.read(mut dots.view_of_mut(), e.bits, count * 4)
+    let g = lmk.light.Light { l: s.l, t: top, cell, cols, rows: many, cells: dots.map { d => lmk.light.glare(d) } }
+    hide(mut g, shown)
+    hide(mut g, before)
+    g
+}
+
+/// What he looked like on the screen, and where.
+pub struct Drawn { canvas: lmk.paint.Canvas, left: i64, top: i64 }
+
+/// Marks every cell he touches, and a little around it because he moves.
+fn hide(mut g: lmk.light.Light, d: Drawn) {
+    let near: i64 = 5
+    let cell = g.cell.to_i64()
+    let l = d.left - g.l.to_i64()
+    let t = d.top - g.t.to_i64()
+    for y in std.num.max((t - near) / cell, 0)..std.num.clamp((t + d.canvas.h + near) / cell + 1, 0, g.rows) {
+        for x in std.num.max((l - near) / cell, 0)..std.num.clamp((l + d.canvas.w + near) / cell + 1, 0, g.cols) {
+            let cx = x * cell - l
+            let cy = y * cell - t
+            if d.canvas.touched(cx - near, cy - near, cx + cell + near, cy + cell + near) { g.cells[(y * g.cols + x).to_u64()] = lmk.light.UNKNOWN }
+        }
+    }
+}

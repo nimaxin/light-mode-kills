@@ -1,0 +1,133 @@
+/// The picture of a gravestone that you can copy and paste anywhere.
+namespace lmk.card
+
+const WIDE: i64 = 1200
+const HIGH: i64 = 630
+/// It is drawn small, and then every dot becomes this many real ones.
+const DOT: i64 = 4
+
+const SKY: [u32; 6] = [0xFF0A182B, 0xFF0D2139, 0xFF112E4A, 0xFF173E5B, 0xFF1F526B, 0xFF2B6A7A]
+const BLACK: u32 = 0xFF081422
+const MOON: u32 = 0xFFFFF1BF
+const CRATER: u32 = 0xFFECD798
+const LAMP: u32 = 0xFFFFD84A
+const STONE: u32 = 0xFFB4B8CA
+const SHADE: u32 = 0xFF8B8FA3
+const EDGE: u32 = 0xFFF7F2FF
+const CARVED: u32 = 0xFF2B2D40
+const RED: u32 = 0xFFB3122F
+const PAPER: u32 = 0xFFF7F2FF
+
+fn disc(mut c: lmk.paint.Canvas, x: i64, y: i64, radius: f64, colour: u32) {
+    let q = radius.to_i64()
+    for j in (0 - q)..(q + 1) {
+        let half = std.f64.sqrt(std.f64.max(radius * radius - (j * j).to_f64(), 0.0)).to_i64()
+        c.rect(x - half, y + j, half * 2 + 1, 1, colour)
+    }
+}
+
+/// Hills made of three waves.
+fn hills(mut c: lmk.paint.Canvas, base: f64, tall: f64, long: f64, phase: f64, colour: u32) {
+    for x in 0..c.w {
+        let k = x.to_f64() / long
+        let y = base - tall * (std.f64.sin(k + phase) + 0.5 * std.f64.sin(k * 2.7 + phase * 2.0) + 0.22 * std.f64.sin(k * 7.1))
+        c.rect(x, std.f64.round(y).to_i64(), 1, c.h, colour)
+    }
+}
+
+fn tower(mut c: lmk.paint.Canvas, x: i64, y: i64, w: i64) {
+    c.rect(x, y, w, 60, BLACK)
+    for i in 0..w { c.rect(x - 1 + i * 11 / 20, y - i, w + 2 - i * 11 / 10, 1, BLACK) }
+    c.rect(x + w / 2 - 1, y + 5, 2, 3, LAMP)
+}
+
+fn night(mut c: lmk.paint.Canvas) {
+    for y in 0..c.h {
+        for x in 0..c.w {
+            let band = y.to_f64() / c.h.to_f64() * 6.2 + if (x + y) % 2 == 0 { -0.22 } else { 0.22 }
+            c.rect(x, y, 1, 1, SKY[std.num.clamp(band.to_i64(), 0, 5).to_u64()])
+        }
+    }
+    let r = std.rand.seeded(11)
+    for _ in 0..110u64 { c.rect(r.range_i64(0, c.w), r.range_i64(0, 90), 1, 1, if r.unit() < 0.3 { MOON } else { 0xFF7FA6B8 }) }
+    disc(mut c, 232, 42, 33.4, 0xFF1C4A66)
+    disc(mut c, 232, 42, 26.4, MOON)
+    disc(mut c, 222, 36, 5.4, CRATER)
+    disc(mut c, 241, 53, 7.4, CRATER)
+    disc(mut c, 219, 53, 3.4, CRATER)
+    hills(mut c, 102.0, 8.0, 31.0, 1.0, 0xFF1A4A60)
+    hills(mut c, 117.0, 7.0, 23.0, 3.0, 0xFF123549)
+    tower(mut c, 206, 98, 9)
+    tower(mut c, 246, 92, 10)
+    tower(mut c, 224, 82, 12)
+    c.rect(208, 108, 46, 40, BLACK)
+    for i in 0..8i64 { c.rect(208 + i * 6, 105, 3, 4, BLACK) }
+    c.rect(216, 114, 2, 3, LAMP)
+    c.rect(243, 113, 2, 3, LAMP)
+    hills(mut c, 132.0, 2.0, 40.0, 5.0, BLACK)
+}
+
+/// Letters cut into the stone, with light on their lower right edge.
+fn carve(mut c: lmk.paint.Canvas, s: str, middle: i64, y: i64, size: i64, colour: u32) {
+    let x = middle - lmk.font.width(s) * size / 2
+    c.text(s, x + 1, y + 1, size, 0xFFD5D8E4)
+    c.text(s, x, y, size, colour)
+}
+
+/// Half as wide as the stone is `down` rows below its top, which is round.
+fn half(down: i64) -> i64 {
+    let up = std.num.max(26 - down, 0).to_f64() / 26.0
+    std.f64.round(68.0 * std.f64.sqrt(std.f64.max(1.0 - up * up, 0.0))).to_i64()
+}
+
+fn stone(mut c: lmk.paint.Canvas, g: lmk.life.Grave) {
+    let middle: i64 = 88
+    let top: i64 = 12
+    let foot: i64 = 146
+    for y in 1..foot - top { c.rect(middle - half(y), top + y, half(y) * 2, 1, EDGE) }
+    for y in 2..foot - top {
+        let w = half(y - 1) - 2
+        c.rect(middle - w, top + y, w * 2, 1, STONE)
+        c.rect(middle + w - 6, top + y, 6, 1, SHADE)
+    }
+    c.rect(middle - 76, foot - 5, 152, 8, EDGE)
+    c.rect(middle - 75, foot - 4, 150, 7, SHADE)
+    carve(mut c, "R.I.P.", middle, 21, 2, CARVED)
+    carve(mut c, "VLAD", middle, 42, 3, CARVED)
+    carve(mut c, "He lived ${lmk.life.span(g.lived)}.", middle, 70, 1, CARVED)
+    carve(mut c, "Killed by", middle, 85, 1, CARVED)
+    let y: i64 = 97
+    // The name of the app is what people look for, so it is as big as possible.
+    if lmk.font.width(g.killer) <= 58 { carve(mut c, g.killer, middle, y, 2, RED); y += 19 }
+    else { for l in lmk.font.wrap(g.killer, 116) { carve(mut c, l, middle, y, 1, RED); y += 11 }; y += 1 }
+    if g.killer != lmk.life.WALLPAPER { carve(mut c, "in light mode.", middle, y, 1, CARVED) }
+    carve(mut c, g.day, middle, 131, 1, 0xFF6A6E85)
+}
+
+pub fn draw(g: lmk.life.Grave) -> lmk.paint.Canvas {
+    let c = lmk.paint.Canvas.new(WIDE / DOT, (HIGH + DOT - 1) / DOT)
+    night(mut c)
+    stone(mut c, g)
+    c.picture(lmk.art.BAT_UP, 234, 20, 2, false, 999, 0)
+    c.picture(lmk.art.ASH, 172, 126, 1, false, 999, 0)
+    for l in [("Light Mode Kills", 136i64, PAPER), ("A vampire on your taskbar", 147, 0xFFA79CC6)] { c.text(l.0, 232 - lmk.font.width(l.0) / 2, l.1, 1, l.2) }
+    let big = lmk.paint.Canvas.new(WIDE, HIGH)
+    for y in 0..HIGH { for x in 0..WIDE { big.dots[(y * WIDE + x).to_u64()] = c.dots[(y / DOT * c.w + x / DOT).to_u64()] } }
+    big
+}
+
+/// Puts a picture on the clipboard. Windows owns the bitmap afterwards.
+pub fn copy(c: lmk.paint.Canvas, window: u64) -> bool needs { lmk.win.Win } {
+    let screen = lmk.win.Win.dc(0)
+    let bitmap = lmk.win.Win.bitmap(screen, c.w.to_i32(), c.h.to_i32())
+    let head = lmk.win.Head { w: c.w.to_i32(), h: 0 - c.h.to_i32() }
+    let ok = lmk.win.Win.put(screen, bitmap, 0, c.h.to_u32(), c.dots.view_of(), head, 0) != 0
+    let _ = lmk.win.Win.release(0, screen)
+    if ok && lmk.win.Win.open_clipboard(window) != 0 {
+        let _ = lmk.win.Win.empty_clipboard()
+        ok = lmk.win.Win.set_clipboard(2, bitmap) != 0
+        let _ = lmk.win.Win.close_clipboard()
+    } else { ok = false }
+    if !ok { let _ = lmk.win.Win.delete(bitmap) }
+    ok
+}

@@ -1,0 +1,57 @@
+/// What the app remembers after you close it: his age, his record and his graves.
+namespace lmk.life
+
+@derive(std.Json, Eq, Show)
+pub struct Grave { killer: str, lived: u64, day: str }
+
+/// Times are in seconds. The newest grave comes last.
+@derive(std.Json, Eq, Show)
+pub struct Life { age: u64 = 0, record: u64 = 0, sunglasses: bool = false, graves: Vec<Grave> = [] }
+
+const MOST_GRAVES: u64 = 200
+
+pub fn Life.bury(mut l: Life, g: Grave) {
+    l.record = std.num.max(l.record, g.lived)
+    l.age = 0
+    l.graves.push(g.clone())
+    if l.graves.len() > MOST_GRAVES { l.graves.drop_front(l.graves.len() - MOST_GRAVES) }
+}
+
+/// A time such as "12 seconds", "4 minutes", "1 hour 12 min" or "3 days".
+pub fn span(secs: u64) -> str {
+    if secs < 60 { some(secs, "second") }
+    else if secs < 3600 { some(secs / 60, "minute") }
+    else if secs < 48 * 3600 { if secs % 3600 < 60 { some(secs / 3600, "hour") } else { "${some(secs / 3600, "hour")} ${secs % 3600 / 60} min" } }
+    else { some(secs / 86400, "day") }
+}
+fn some(n: u64, what: str) -> str { if n == 1 { "1 $what" } else { "$n ${what}s" } }
+
+/// The killer when no window was in the way. A wallpaper has no light mode to blame.
+pub const WALLPAPER: str = "your wallpaper"
+
+pub fn epitaph(g: Grave) -> str { "Killed by ${g.killer}${if g.killer == WALLPAPER { "" } else { " in light mode" }}. He lived ${span(g.lived)}." }
+
+/// The folder for his memory. Set LIGHT_MODE_KILLS_HOME to keep it somewhere else.
+fn home() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var_non_empty("LIGHT_MODE_KILLS_HOME") is .Some(dir) { return .Some(dir) }
+    if std.sys.Env.var_non_empty("LOCALAPPDATA") is .Some(dir) { return .Some("$dir\\Light Mode Kills") }
+    .None
+}
+
+/// His memory, or nothing if this is his first night.
+pub fn load() -> Option<Life> needs { std.sys.Env, std.sys.Fs } {
+    if home() is .Some(dir) {
+        let text: Option<str> = try std.sys.Fs.read_text("$dir\\life.json")
+        if text is .Some(t) { if (try std.json.decode<Life>(t)) is .Ok(life) { return .Some(life) } }
+    }
+    .None
+}
+
+/// Saves his memory. If the disk says no, he simply forgets.
+pub fn save(l: Life) needs { std.sys.Env, std.sys.Fs } {
+    if home() is .Some(dir) {
+        let _ = (try std.sys.Fs.make_dir_all(dir)).is_ok()
+        let text = std.bytes.of_str(std.json.encode_pretty(l))
+        let _ = (try std.sys.Fs.write_atomic("$dir\\life.json", text.view_of())).is_ok()
+    }
+}

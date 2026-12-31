@@ -1,0 +1,382 @@
+/// Vlad himself: where he stands, how he feels and what he does next. Nothing here talks to
+/// Windows, so a test can put him in any light it likes.
+namespace lmk.vlad
+
+@derive(Copy, Eq, Show)
+pub enum Mode { Idle, Walk, Run, Hide, Sleep, Bat, Fall, Held, Ash, Grave }
+
+/// A part of a window's top edge that you can see, so he can stand on it.
+@derive(Copy)
+pub struct Ledge { window: u64, l: f64, r: f64, y: f64 }
+
+/// What he knows about the desktop. Places are in real dots of the screen, and `z` is how many of
+/// those each dot of his picture takes.
+pub struct World {
+    z: f64 = 3.0
+    left: f64 = 0.0, right: f64 = 1920.0, ceiling: f64 = 0.0, floor: f64 = 1040.0
+    ledges: Vec<Ledge> = []
+    /// The light around him right now, and the light on the whole screen a moment ago.
+    light: lmk.light.Light = lmk.light.Light {}
+    far: lmk.light.Light = lmk.light.Light {}
+    mouse_x: f64 = 0.0
+    /// Nobody has touched the mouse or the keyboard for a while.
+    away: bool = false
+    hour: u64 = 12
+}
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Smoke, Spark, Snore }
+
+/// A bit of smoke, a spark, or a "z".
+@derive(Copy)
+pub struct Bit { x: f64, y: f64, vx: f64, vy: f64, life: f64, size: i64, kind: Kind }
+
+pub struct Vlad {
+    x: f64, y: f64
+    vx: f64 = 0.0, vy: f64 = 0.0
+    dir: f64 = 1.0
+    mode: Mode = Mode.Idle
+    /// The window he stands on, or 0 for the taskbar.
+    perch: u64 = 0
+    hp: f64 = 100.0
+    heat: f64 = 0.0
+    /// Seconds he has lived since he last rose.
+    age: f64 = 0.0
+    /// Sunglasses on: light can't hurt him.
+    shades: bool = false
+    now: f64 = 0.0, since: f64 = 0.0, until: f64 = 1.0
+    /// When he last flew, smiled, burned, and lay in a bright place.
+    flew: f64 = -99.0, glad: f64 = -99.0, burned: f64 = -99.0, dark: f64 = 0.0
+    to_x: f64 = 0.0, to_y: f64 = 0.0
+    text: str = "", said: f64 = -99.0
+    bits: Vec<Bit> = []
+    leaving: bool = false, gone: bool = false
+    rng: std.rand.Rng
+}
+
+/// Half of his width and all of his height, in dots of his picture.
+const HALF: f64 = 11.0
+const TALL: f64 = 24.0
+const WALK: f64 = 15.0
+const RUN: f64 = 66.0
+const FLY: f64 = 115.0
+const GRAVITY: f64 = 520.0
+/// Above this much light he burns, and below FINE he gets better. A place he picks himself is as dark
+/// as COOL, or FINE on a window, because a light title bar under his shoes can't hurt him.
+pub const HOT: f64 = 0.2
+const FINE: f64 = 0.16
+const COOL: f64 = 0.08
+
+const BURN: [str; 7] = ["TOO BRIGHT!", "MY SKIN!", "Who uses light mode?!", "IT BURNS!", "Dark mode! Please!", "Close it! CLOSE IT!", "Aaaaah!"]
+const CALM: [str; 4] = ["Ahh, darkness.", "Much better.", "Thank you, human.", "I smell toast. Is it me?"]
+const BORED: [str; 6] = ["Got any blood?", "Only 500 more years.", "No garlic today, please.", "I used to have a castle.", "Nice taskbar. I'll take it.", "Do you ever sleep?"]
+const NIGHT: [str; 3] = ["My favourite time.", "Still awake? Me too.", "What a lovely night."]
+const MORNING: [str; 2] = ["Close the curtains, please.", "Is it night yet?"]
+const HELD: [str; 4] = ["Put me down!", "I am a COUNT!", "Not the cape!", "Higher!"]
+const RIDE: [str; 2] = ["Wheee!", "Slow down!"]
+const WAKE: [str; 2] = ["I was not sleeping.", "Hm? What? Blood?"]
+const BACK: [str; 3] = ["I am back.", "Death was boring.", "Did you miss me?"]
+
+pub fn Vlad.new(x: f64, y: f64, seed: u64) -> Vlad { Vlad { x, y, rng: std.rand.seeded(seed) } }
+
+pub fn Vlad.dead(v: Vlad) -> bool { v.mode is .Ash | .Grave }
+fn Vlad.turn(mut v: Vlad, mode: Mode, secs: f64) { v.mode = mode; v.since = v.now; v.until = v.now + secs }
+
+/// Says one of `lines`, unless he spoke less than `gap` seconds ago.
+fn Vlad.say(mut v: Vlad, lines: [str], gap: f64) {
+    if v.now - v.said < gap { return }
+    let n = v.rng.below(lines.len())
+    if lines[n] == v.text { n = (n + 1) % lines.len() }
+    v.tell(lines[n])
+}
+pub fn Vlad.tell(mut v: Vlad, text: str) { v.text = text.clone(); v.said = v.now }
+
+/// What he is saying right now.
+pub fn Vlad.speech(v: Vlad) -> Option<str> {
+    if v.text != "" && v.now - v.said < 1.4 + v.text.len().to_f64() * 0.05 { .Some(v.text.clone()) } else { .None }
+}
+
+/// Whether he moves enough to need every frame.
+pub fn Vlad.lively(v: Vlad) -> bool { v.bits.len() > 0 || v.heat > HOT || v.mode is .Run | .Bat | .Fall | .Held | .Ash }
+
+/// The light on him if he stood at (x, y): beside him counts most, then above him. On a window, its
+/// title bar shines from below, but too little to burn him. `z` is the size of his dots.
+fn feel(g: lmk.light.Light, z: f64, x: f64, y: f64, on_window: bool) -> f64 {
+    let half = HALF * z
+    let reach = 12.0 * z
+    let t = y - 20.0 * z
+    let sides = g.mean(x - half - reach, t, x - half, y - 3.0 * z) + g.mean(x + half, t, x + half + reach, y - 3.0 * z)
+    let above = g.mean(x - half, y - (TALL + 10.0) * z, x + half, y - TALL * z)
+    if on_window { sides * 0.35 + above * 0.15 + g.mean(x - half, y + z, x + half, y + 10.0 * z) * 0.15 }
+    else { sides * 0.4 + above * 0.2 }
+}
+
+/// The light at a place he isn't standing in yet.
+fn spot(g: lmk.light.Light, z: f64, x: f64, y: f64, on_window: bool) -> f64 {
+    std.f64.max(feel(g, z, x, y, on_window), g.mean(x - HALF * z, y - 20.0 * z, x + HALF * z, y - 3.0 * z) * 0.8)
+}
+
+/// The stretch of ground he is on.
+fn Vlad.ground(v: Vlad, w: World) -> (f64, f64) {
+    let edge = HALF * w.z
+    for l in w.ledges { if v.perch != 0 && l.window == v.perch && v.x >= l.l && v.x <= l.r { return (l.l + edge * 0.5, l.r - edge * 0.5) } }
+    (w.left + edge, w.right - edge)
+}
+
+/// Which way to the nearest dark place he can run to.
+fn Vlad.way(v: Vlad, w: World) -> Option<f64> {
+    let (lo, hi) = v.ground(w)
+    let dark = if v.perch != 0 { FINE } else { COOL }
+    let stride = 8.0 * w.z
+    for k in 1..400u64 {
+        let far = k.to_f64() * stride
+        if v.x - far < lo && v.x + far > hi { break }
+        // The way he already runs comes first, so he doesn't turn back and forth.
+        for d in [v.dir, 0.0 - v.dir] {
+            let x = v.x + d * far
+            if x >= lo && x <= hi && spot(w.light, w.z, x, v.y, v.perch != 0) < dark { return .Some(d) }
+        }
+    }
+    .None
+}
+
+/// A dark place to fly to, about `far` dots away.
+fn Vlad.refuge(v: Vlad, w: World, far: f64) -> Option<(f64, f64)> {
+    let best: f64 = 1.0e18
+    let at: Option<(f64, f64)> = .None
+    let step = 14.0 * w.z
+    let edge = HALF * w.z
+    let x = w.left + edge
+    while x <= w.right - edge {
+        let away = std.f64.abs(std.f64.hypot(x - v.x, w.floor - v.y) - far)
+        if spot(w.far, w.z, x, w.floor, false) < COOL && away < best { best = away; at = .Some((x, w.floor)) }
+        for l in w.ledges {
+            if x < l.l + edge || x > l.r - edge { continue }
+            let off = std.f64.abs(std.f64.hypot(x - v.x, l.y - v.y) - far)
+            if spot(w.far, w.z, x, l.y, true) < FINE && off < best { best = off; at = .Some((x, l.y)) }
+        }
+        x += step
+    }
+    at
+}
+
+fn Vlad.fly(mut v: Vlad, w: World, to: (f64, f64)) {
+    v.to_x = to.0
+    v.to_y = to.1
+    v.perch = 0
+    v.flew = v.now
+    v.puff(w, 9, false)
+    v.turn(.Bat, 0.0)
+}
+fn Vlad.fall(mut v: Vlad, vx: f64, vy: f64) { v.vx = vx; v.vy = vy; v.perch = 0; v.turn(.Fall, 0.0) }
+
+fn Vlad.puff(mut v: Vlad, w: World, n: u64, sparks: bool) {
+    for _ in 0..n {
+        let kind = if sparks && v.rng.unit() < 0.5 { Kind.Spark } else { Kind.Smoke }
+        v.bits.push(Bit {
+            x: v.x + v.rng.range_f64(-9.0, 9.0) * w.z, y: v.y - v.rng.range_f64(4.0, 21.0) * w.z
+            vx: v.rng.range_f64(-9.0, 9.0) * w.z, vy: v.rng.range_f64(-26.0, -8.0) * w.z
+            life: v.rng.range_f64(0.4, 1.0), size: 1 + v.rng.below(2).to_i64(), kind
+        })
+    }
+}
+fn Vlad.drift(mut v: Vlad, dt: f64) {
+    for b in mut v.bits { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt }
+    v.bits.retain { b => b.life > 0.0 }
+}
+
+/// Lets `dt` seconds pass.
+pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
+    v.now += dt
+    v.drift(dt)
+    if v.dead() { v.rest(w, dt); return }
+    v.age += dt
+    let light = if v.shades { 0.0 } else { feel(w.light, w.z, v.x, v.y, v.perch != 0) }
+    v.heat += (light - v.heat) * std.f64.min(1.0, dt * 8.0)
+    if v.heat > HOT {
+        v.burned = v.now
+        v.hp -= (v.heat - 0.1) * 15.0 * dt
+        if v.hp <= 0.0 { v.die(w); return }
+        if v.mode is .Held { v.say(HELD, 2.4) } else { v.say(BURN, 2.0) }
+        if v.rng.unit() < dt * 34.0 * v.heat { v.puff(w, 1, true) }
+    } else if v.heat < FINE { v.hp = std.f64.min(100.0, v.hp + 4.0 * dt) }
+    // Once he runs, he doesn't stop at the first shadow.
+    let hot = v.heat > HOT || (v.mode is .Run && v.heat > if v.perch != 0 { FINE } else { COOL } && v.now - v.burned < 1.5)
+
+    match v.mode {
+        .Held => { return }
+        .Fall => { v.drop_down(w, dt); return }
+        .Bat => { v.flap(w, dt); return }
+        _ => {}
+    }
+    if v.perch == 0 {
+        if v.y < w.floor - 1.0 { v.fall(0.0, 0.0); return }
+        v.y = w.floor
+    } else if v.stand(w) { return }
+    let edge = HALF * w.z
+    v.x = std.f64.clamp(v.x, w.left + edge, std.f64.max(w.left + edge, w.right - edge))
+    if hot { v.panic(w, dt) } else { v.relax(w, dt) }
+}
+
+/// Keeps his feet on the window under him. Returns true if it is no longer there and he falls.
+fn Vlad.stand(mut v: Vlad, w: World) -> bool {
+    for l in w.ledges { if l.window == v.perch && v.x >= l.l && v.x <= l.r { v.y = l.y; return false } }
+    v.fall(0.0, 0.0)
+    true
+}
+
+fn Vlad.panic(mut v: Vlad, w: World, dt: f64) {
+    if !(v.mode is .Run) { v.turn(.Run, 0.0); v.say(BURN, 0.0) }
+    if v.now >= v.until {
+        v.until = v.now + 0.25
+        if v.way(w) is .Some(d) { v.dir = d }
+        else if v.now - v.flew > 5.0 && v.refuge(w, 0.0) is .Some(to) { v.fly(w, to); return }
+        else if v.perch != 0 { v.fall(v.dir * 55.0 * w.z, -85.0 * w.z); return }
+        // Nowhere is dark, so he runs up and down.
+        else if v.rng.unit() < 0.2 { v.dir = 0.0 - v.dir }
+    }
+    v.stride(w, RUN * w.z * dt)
+}
+
+fn Vlad.relax(mut v: Vlad, w: World, dt: f64) {
+    if v.mode is .Run {
+        if v.hp < 60.0 { v.turn(.Hide, 2.5) } else { v.turn(.Idle, 2.0); v.glad = v.now }
+        v.say(CALM, 0.0)
+        return
+    }
+    if v.mode is .Sleep {
+        if !w.away { v.turn(.Idle, 3.0); v.say(WAKE, 0.0); return }
+        if v.now >= v.until {
+            v.until = v.now + 1.3
+            v.bits.push(Bit { x: v.x + 7.0 * w.z, y: v.y - 22.0 * w.z, vx: 4.0 * w.z, vy: -9.0 * w.z, life: 1.7, size: 1, kind: .Snore })
+        }
+        return
+    }
+    if v.mode is .Walk { v.stride(w, WALK * w.z * dt) }
+    if v.now < v.until { return }
+    if w.away { v.turn(.Sleep, 1.0); return }
+    let luck = v.rng.unit()
+    if v.mode is .Walk | .Hide {
+        v.turn(.Idle, v.rng.range_f64(3.0, 9.0))
+        if luck < 0.3 { v.chat(w) }
+    } else if luck < 0.12 && v.now - v.flew > 40.0 && v.refuge(w, v.rng.range_f64(120.0, 300.0) * w.z) is .Some(to) { v.fly(w, to) }
+    else {
+        v.dir = if v.rng.unit() < 0.5 { 1.0 } else { -1.0 }
+        v.turn(.Walk, v.rng.range_f64(1.5, 5.0))
+    }
+}
+fn Vlad.chat(mut v: Vlad, w: World) {
+    if v.rng.unit() < 0.5 { v.say(BORED, 45.0) }
+    else if w.hour >= 21 || w.hour < 5 { v.say(NIGHT, 45.0) }
+    else if w.hour < 11 { v.say(MORNING, 45.0) }
+    else { v.say(BORED, 45.0) }
+}
+
+fn Vlad.stride(mut v: Vlad, w: World, far: f64) {
+    let (lo, hi) = v.ground(w)
+    let x = v.x + v.dir * far
+    // He never strolls into the light by himself.
+    let ahead = std.f64.clamp(x + v.dir * 14.0 * w.z, lo, std.f64.max(lo, hi))
+    if v.mode is .Walk && !v.shades && spot(w.light, w.z, ahead, v.y, v.perch != 0) > HOT { v.dir = 0.0 - v.dir; v.turn(.Idle, 1.5); return }
+    if (x < lo && v.dir < 0.0) || (x > hi && v.dir > 0.0) { v.dir = 0.0 - v.dir } else { v.x = x }
+}
+
+fn Vlad.drop_down(mut v: Vlad, w: World, dt: f64) {
+    let edge = HALF * w.z
+    let before = v.y
+    v.vy += GRAVITY * w.z * dt
+    v.x = std.f64.clamp(v.x + v.vx * dt, w.left + edge, std.f64.max(w.left + edge, w.right - edge))
+    v.y += v.vy * dt
+    if v.vy <= 0.0 { return }
+    let ground = w.floor
+    let on: u64 = 0
+    for l in w.ledges { if l.y >= before - 1.0 && l.y <= v.y && l.y < ground && v.x > l.l && v.x < l.r { ground = l.y; on = l.window } }
+    if v.y >= ground { v.y = ground; v.perch = on; v.vx = 0.0; v.vy = 0.0; v.turn(.Idle, 1.0) }
+}
+
+fn Vlad.flap(mut v: Vlad, w: World, dt: f64) {
+    let dx = v.to_x - v.x
+    let dy = v.to_y - 11.0 * w.z - v.y
+    let left = std.f64.hypot(dx, dy)
+    let far = FLY * w.z * dt
+    if left <= far + 4.0 * w.z || v.now - v.since > 8.0 {
+        if v.leaving { v.gone = true; return }
+        v.puff(w, 5, false)
+        v.fall(0.0, 0.0)
+        return
+    }
+    v.x += dx / left * far
+    v.y = std.f64.min(w.floor, v.y + dy / left * far + std.f64.sin(v.now * 13.0) * 24.0 * w.z * dt)
+    if std.f64.abs(dx) > w.z { v.dir = if dx > 0.0 { 1.0 } else { -1.0 } }
+}
+
+fn Vlad.die(mut v: Vlad, w: World) {
+    v.hp = 0.0
+    v.heat = 0.0
+    v.text = ""
+    v.puff(w, 34, true)
+    if !(v.mode is .Idle | .Walk | .Run | .Hide | .Sleep) { v.perch = 0 }
+    v.vy = 0.0
+    v.turn(.Ash, 1.2)
+}
+
+/// Ash turns into a gravestone, and in the dark the grave opens again.
+fn Vlad.rest(mut v: Vlad, w: World, dt: f64) {
+    let ground = w.floor
+    let on: u64 = 0
+    for l in w.ledges { if v.perch != 0 && l.window == v.perch && v.x >= l.l && v.x <= l.r { ground = l.y; on = l.window } }
+    v.perch = on
+    if v.y < ground && on == 0 { v.vy += GRAVITY * w.z * dt; v.y = std.f64.min(ground, v.y + v.vy * dt) } else { v.y = ground; v.vy = 0.0 }
+    if v.mode is .Ash { if v.now >= v.until { v.turn(.Grave, 7.0); v.dark = v.now }; return }
+    if !v.shades && spot(w.light, w.z, v.x, v.y, v.perch != 0) > HOT { v.dark = v.now }
+    if v.now >= v.until && v.now - v.dark > 3.0 { v.rise(w) }
+}
+
+/// Out of the grave, as a bat, with a new life.
+pub fn Vlad.rise(mut v: Vlad, w: World) {
+    v.hp = 100.0
+    v.age = 0.0
+    v.heat = 0.0
+    let edge = HALF * w.z
+    let side = if v.x > (w.left + w.right) / 2.0 { -1.0 } else { 1.0 }
+    v.fly(w, (std.f64.clamp(v.x + side * 45.0 * w.z, w.left + edge, std.f64.max(w.left + edge, w.right - edge)), w.floor))
+    v.say(BACK, 0.0)
+}
+
+/// Comes flying in from the top of the screen.
+pub fn Vlad.arrive(mut v: Vlad, w: World, hello: str) {
+    v.y = w.ceiling + 14.0 * w.z
+    v.fly(w, (v.x, w.floor))
+    v.tell(hello)
+}
+
+/// Flies away for good. `gone` says when he is out of sight.
+pub fn Vlad.leave(mut v: Vlad, w: World) {
+    if v.dead() { v.age = 0.0; v.hp = 100.0 }
+    v.leaving = true
+    v.fly(w, (v.x + v.dir * 60.0 * w.z, w.ceiling - 40.0 * w.z))
+    v.tell("Farewell, human!")
+}
+
+/// The hand that carries him.
+pub fn Vlad.grab(mut v: Vlad) {
+    if v.dead() || v.leaving { return }
+    v.perch = 0
+    v.turn(.Held, 0.0)
+    v.say(HELD, 4.0)
+}
+pub fn Vlad.drag(mut v: Vlad, w: World, x: f64, y: f64) {
+    if !(v.mode is .Held) { return }
+    v.x = x
+    v.y = std.f64.min(y + 14.0 * w.z, w.floor)
+}
+pub fn Vlad.drop(mut v: Vlad, w: World, vx: f64, vy: f64) {
+    if !(v.mode is .Held) { return }
+    let most = 260.0 * w.z
+    v.fall(std.f64.clamp(vx, 0.0 - most, most), std.f64.clamp(vy, 0.0 - most, most))
+}
+/// The window under him moved by this much.
+pub fn Vlad.ride(mut v: Vlad, w: World, dx: f64) {
+    v.x += dx
+    if std.f64.abs(dx) > 5.0 * w.z && !v.dead() { v.say(RIDE, 6.0) }
+}

@@ -1,0 +1,58 @@
+/// The menu you get when you right-click him. Of course it is dark.
+namespace lmk.menu
+
+pub enum Pick { Nothing, Sunglasses, Copy { grave: u64 }, Home }
+
+const GREY: u32 = 1
+const TICK: u32 = 8
+const MORE: u32 = 0x10
+const LINE: u32 = 0x800
+/// Return the choice, use either button, and open upwards from the mouse.
+const HOW: u32 = 0x100 | 2 | 0x20
+
+/// Asks Windows for dark menus. This function has no name, only a number, so it may be missing.
+pub fn darken() needs { lmk.win.Win } {
+    let theme = lmk.win.Win.library(lmk.win.wide("uxtheme.dll").view_of())
+    if theme == 0 { return }
+    let mode = lmk.win.Win.address(theme, 135)
+    if mode != 0 { let _ = lmk.win.Win.call_with(mode, 2) }
+}
+
+fn add(menu: u64, flags: u32, id: u64, text: str) needs { lmk.win.Win } { let _ = lmk.win.Win.add(menu, flags, id, lmk.win.wide(text).view_of()) }
+
+/// Shows the menu at the mouse and waits for a choice. `news` are the grey lines at the top.
+pub fn open(window: u64, news: Vec<str>, sunglasses: bool, graves: Vec<lmk.life.Grave>) -> Pick needs { lmk.win.Win } {
+    let menu = lmk.win.Win.menu()
+    for line in news { add(menu, GREY, 0, line) }
+    add(menu, LINE, 0, "")
+    add(menu, if sunglasses { TICK } else { 0 }, 1, "Sunglasses (light can't hurt him)")
+    if graves.len() > 0 {
+        let yard = lmk.win.Win.menu()
+        add(yard, GREY, 0, "Click a grave to copy its picture")
+        add(yard, LINE, 0, "")
+        // The newest 20, newest first.
+        for k in 0..std.num.min(graves.len(), 20) {
+            let n = graves.len() - 1 - k
+            add(yard, 0, 100 + n, "Killed by ${std.text.replace(graves[n].killer, "&", "&&")} after ${lmk.life.span(graves[n].lived)} (${graves[n].day})")
+        }
+        add(menu, MORE, yard, "Graveyard")
+        add(menu, 0, 99 + graves.len(), "Copy the last gravestone as a picture")
+    }
+    add(menu, LINE, 0, "")
+    add(menu, 0, 2, "Send him home (close Light Mode Kills)")
+    // Windows closes a menu on a click elsewhere only if its window is in front.
+    let front = lmk.win.Win.front()
+    let _ = lmk.win.Win.set_front(window)
+    let at = lmk.win.Point {}
+    let _ = lmk.win.Win.cursor(mut at)
+    let got = lmk.win.Win.pick(menu, HOW, at.x, at.y, window, 0)
+    let _ = lmk.win.Win.drop_menu(menu)
+    // Give the keyboard back, unless you clicked on something else in the meantime.
+    if front != 0 && lmk.win.Win.front() == window { let _ = lmk.win.Win.set_front(front) }
+    match got {
+        0 => .Nothing
+        1 => .Sunglasses
+        2 => .Home
+        n => .Copy { grave: (n - 100).to_u64() }
+    }
+}

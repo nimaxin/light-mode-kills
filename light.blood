@@ -1,0 +1,49 @@
+/// How bright the screen is, seen as a grid of square cells.
+namespace lmk.light
+
+/// 0 is dark and 100 is a blank page. UNKNOWN is where Vlad himself covers the screen.
+pub struct Light { l: f64 = 0.0, t: f64 = 0.0, cell: f64 = 10.0, cols: i64 = 0, rows: i64 = 0, cells: Vec<u8> = [] }
+
+pub const UNKNOWN: u8 = 255
+
+/// How much one colour hurts, from 0 to 100. Greys and colours are harmless. Only what is almost
+/// white burns.
+pub fn glare(colour: u32) -> u8 {
+    let red = ((colour >> 16) & 255).to_f64()
+    let green = ((colour >> 8) & 255).to_f64()
+    let blue = (colour & 255).to_f64()
+    let bright = (red * 0.299 + green * 0.587 + blue * 0.114) / 255.0
+    (std.f64.clamp((bright - 0.62) / 0.23, 0.0, 1.0) * 100.0).to_u8()
+}
+
+fn Light.column(g: Light, x: f64) -> i64 { std.num.clamp(std.f64.floor((x - g.l) / g.cell).to_i64(), 0, g.cols) }
+fn Light.row(g: Light, y: f64) -> i64 { std.num.clamp(std.f64.floor((y - g.t) / g.cell).to_i64(), 0, g.rows) }
+
+/// The average glare in a part of the screen, from 0 to 1. Cells he covers don't count.
+pub fn Light.mean(g: Light, l: f64, t: f64, r: f64, b: f64) -> f64 {
+    let sum: u64 = 0
+    let known: u64 = 0
+    for y in g.row(t)..g.row(b + g.cell - 0.01) {
+        for x in g.column(l)..g.column(r + g.cell - 0.01) {
+            let v = g.cells[(y * g.cols + x).to_u64()]
+            if v != UNKNOWN { sum += v.to_u64(); known += 1 }
+        }
+    }
+    if known == 0 { 0.0 } else { sum.to_f64() / known.to_f64() / 100.0 }
+}
+
+/// The middle of the brightest known cell in a part of the screen, if anything there is bright.
+pub fn Light.brightest(g: Light, l: f64, t: f64, r: f64, b: f64) -> Option<(f64, f64)> {
+    let best: u8 = 50
+    let at: Option<(f64, f64)> = .None
+    for y in g.row(t)..g.row(b + g.cell - 0.01) {
+        for x in g.column(l)..g.column(r + g.cell - 0.01) {
+            let v = g.cells[(y * g.cols + x).to_u64()]
+            if v != UNKNOWN && v > best {
+                best = v
+                at = .Some((g.l + (x.to_f64() + 0.5) * g.cell, g.t + (y.to_f64() + 0.5) * g.cell))
+            }
+        }
+    }
+    at
+}
