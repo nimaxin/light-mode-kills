@@ -292,3 +292,90 @@ test "survives longer over a light window while you play with him" {
     assert !v.dead()
     assert v.hp < 80.0
 }
+
+/// Waits until he hangs on the mouse.
+fn caught(mut v: Vlad, w: World) -> bool {
+    v.hunt(w)
+    for _ in 0..600u64 { if !(v.mode is .Bite) { v.step(w, 1.0 / 60.0) } }
+    v.mode is .Bite
+}
+/// How far his middle is from the mouse.
+fn string(v: Vlad, w: World) -> f64 { std.f64.hypot(v.x - w.mouse_x, v.y - 11.0 * w.z - w.mouse_y) }
+
+test "hunts the mouse and hangs on it for a while" {
+    let w = lit(0.0, 0.0)
+    w.mouse_x = 1200.0
+    w.mouse_y = 700.0
+    let v = start(900.0)
+    assert caught(mut v, w)
+    for i in 0..240u64 {
+        w.mouse_x = 1200.0 - i.to_f64() * 3.0
+        v.step(w, 1.0 / 60.0)
+        assert v.mode is .Bite
+        assert std.f64.abs(string(v, w) - 16.0 * w.z) < 0.01
+    }
+    wait(mut v, w, 1.5)
+    // He hangs straight down when the mouse doesn't move.
+    assert v.y - 11.0 * w.z > w.mouse_y + 8.0 * w.z
+    wait(mut v, w, 3.0)
+    assert v.mode is .Idle
+    assert v.y == 1040.0
+}
+
+test "lets go of the mouse as soon as you work" {
+    let w = lit(0.0, 0.0)
+    w.mouse_x = 1000.0
+    w.mouse_y = 600.0
+    let v = start(900.0)
+    assert caught(mut v, w)
+    w.busy = true
+    v.step(w, 1.0 / 60.0)
+    assert !v.hunts()
+    // Also while he still flies after it.
+    let other = start(900.0)
+    w.busy = false
+    other.hunt(w)
+    wait(mut other, w, 0.8)
+    assert other.hunts()
+    w.busy = true
+    wait(mut other, w, 0.1)
+    assert !other.hunts()
+}
+
+test "flies off when you shake the mouse" {
+    let w = lit(0.0, 0.0)
+    w.mouse_x = 1000.0
+    w.mouse_y = 600.0
+    let v = start(900.0)
+    assert caught(mut v, w)
+    for i in 0..120u64 { w.mouse_x = 1000.0 + std.f64.sin(i.to_f64() * 0.5) * 90.0; if v.hunts() { v.step(w, 1.0 / 60.0) } }
+    assert !v.hunts()
+    assert v.now < v.dizzy
+    wait(mut v, w, 3.0)
+    assert v.y == 1040.0
+}
+
+test "gives up when the mouse is too fast" {
+    let w = lit(0.0, 0.0)
+    w.mouse_y = 500.0
+    let v = start(960.0)
+    v.hunt(w)
+    for i in 0..600u64 { w.mouse_x = if i / 30 % 2 == 0 { 100.0 } else { 1800.0 }; v.step(w, 1.0 / 60.0); assert !(v.mode is .Bite) }
+    assert !v.hunts()
+    assert v.y == 1040.0
+}
+
+test "lets go of the mouse in the light, and never hunts there" {
+    let w = lit(1000.0, 1920.0)
+    w.mouse_x = 800.0
+    w.mouse_y = 700.0
+    let v = start(700.0)
+    assert caught(mut v, w)
+    for i in 0..60u64 { w.mouse_x = 800.0 + i.to_f64() * 10.0; v.step(w, 1.0 / 60.0) }
+    assert !v.hunts()
+    assert v.hp < 100.0
+    let hot = start(1500.0)
+    wait(mut hot, w, 0.6)
+    hot.hunt(w)
+    assert !hot.hunts()
+}

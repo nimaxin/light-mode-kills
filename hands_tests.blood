@@ -43,3 +43,19 @@ test "you can click on him many times without working" {
         assert !h.busy(i.to_f64() * 0.15)
     }
 }
+
+test "wiggling the mouse beside him teases him" {
+    let h = Hands {}
+    let teased = false
+    for i in 0..60u64 { let t = i.to_f64() / 60.0; if h.teases(5.0 + t, 500.0 + std.f64.sin(t * 26.0) * 60.0, 12.0) { teased = true } }
+    assert teased
+}
+
+test "a mouse that passes, turns slowly or belongs to somebody who types does not tease him" {
+    let h = Hands {}
+    for i in 0..60u64 { assert !h.teases(5.0 + i.to_f64() / 60.0, 200.0 + i.to_f64() * 10.0, 12.0) }
+    // Once back and forth every two seconds, as if you read with it.
+    for i in 0..1200u64 { let t = i.to_f64() / 60.0; assert !h.teases(10.0 + t, 500.0 + std.f64.sin(t * 3.0) * 60.0, 12.0) }
+    for i in 0..5u32 { h.watch(40.0 + i.to_f64() * 0.1, false, 100 + i, false) }
+    for i in 0..90u64 { let t = i.to_f64() / 60.0; assert !h.teases(40.5 + t, 500.0 + std.f64.sin(t * 26.0) * 60.0, 12.0) }
+}

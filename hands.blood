@@ -11,6 +11,27 @@ pub struct Hands {
     worked: f64 = -99.0
     /// A button went down on him and is still down.
     on_him: bool = false
+    beside: Swing = Swing {}
+}
+
+/// Something that goes back and forth: the mouse beside him or on him, or your hand when it shakes him.
+pub struct Swing {
+    at: f64 = 0.0, side: f64 = 0.0
+    /// How often it turned around without a break, and when it did that last.
+    count: u64 = 0, last: f64 = -99.0
+}
+
+/// Whether it just turned around, after it went at least this far.
+pub fn Swing.turned(mut s: Swing, now: f64, at: f64, least: f64) -> bool {
+    let far = at - s.at
+    if std.f64.abs(far) < least { return false }
+    s.at = at
+    let side = if far > 0.0 { 1.0 } else { -1.0 }
+    if side == s.side { return false }
+    s.side = side
+    s.count = if now - s.last < 0.7 { s.count + 1 } else { 1 }
+    s.last = now
+    true
 }
 
 /// Looks at your hands. `moved` is about the mouse, and `button` says whether one of its buttons is down.
@@ -28,5 +49,13 @@ pub fn Hands.watch(mut h: Hands, now: f64, moved: bool, tick: u32, button: bool)
 
 /// You press or release a button on him, so now you want to play.
 pub fn Hands.touch(mut h: Hands, down: bool) { h.on_him = down; h.used = 0; h.worked = -99.0 }
+
+/// Whether you wiggle the mouse beside him, like in front of a cat. `least` is how far it has to go.
+pub fn Hands.teases(mut h: Hands, now: f64, x: f64, least: f64) -> bool {
+    if !h.beside.turned(now, x, least) || h.beside.count < 5 || now - h.worked < 2.0 { return false }
+    h.beside.count = 0
+    h.worked = -99.0
+    true
+}
 
 pub fn Hands.busy(h: Hands, now: f64) -> bool { now - h.worked < QUIET }

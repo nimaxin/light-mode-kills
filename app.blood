@@ -33,8 +33,10 @@ struct App {
     /// A film or a game fills the screen, so he waits until it is over.
     waiting: bool = false, visible: bool = false
     next_windows: f64 = 0.0, next_far: f64 = 0.0
-    /// When the window under him last moved.
-    rode: f64 = -9.0
+    /// When the window under him last moved, and when the mouse last moved beside him.
+    rode: f64 = -9.0, eyed: f64 = -9.0
+    /// Whether clicks go through him.
+    through: bool = false
 }
 
 /// Uses the numbers of a screen as his world.
@@ -52,7 +54,7 @@ fn App.settle(mut a: App, s: lmk.desk.Screen) {
 fn App.look(mut a: App) needs { lmk.win.Win } {
     let z = a.world.z
     let hot = a.vlad.heat > lmk.vlad.HOT * 0.5
-    if hot || a.now >= a.next_windows || a.vlad.perch != 0 || a.vlad.mode is .Bat | .Fall | .Held {
+    if hot || a.now >= a.next_windows || a.vlad.perch != 0 || a.vlad.mode is .Bat | .Fall | .Held | .Hunt | .Bite {
         a.next_windows = a.now + 1.0
         a.desk = lmk.desk.windows(a.window)
         a.world.ledges = lmk.desk.ledges(a.desk, a.screen)
@@ -112,6 +114,23 @@ fn App.watch(mut a: App, was: lmk.win.Point) needs { lmk.win.Win } {
     a.world.busy = a.hands.busy(a.now)
     let ticks = lmk.win.Win.ticks()
     a.world.away = ticks > input.tick && ticks - input.tick > 120000
+}
+
+/// You can tease him with the mouse. Then he hunts it.
+fn App.tease(mut a: App, was: lmk.win.Point) needs { lmk.win.Win } {
+    let z = a.world.z
+    let x = a.world.mouse_x - a.vlad.x
+    let y = a.world.mouse_y - a.vlad.y
+    if (a.mouse.x != was.x || a.mouse.y != was.y) && std.f64.abs(x) < 75.0 * z && y > -95.0 * z && y < 14.0 * z {
+        a.eyed = a.now
+        if a.touched() { a.hands.beside.count = 0; if lmk.win.Win.key(1) >= 0 { a.vlad.stroke(a.world, a.world.mouse_x) } }
+        else if a.hands.teases(a.now, a.world.mouse_x, 4.0 * z) { a.vlad.hunt(a.world) }
+    }
+    if a.vlad.hunts() { a.settle(lmk.desk.screen_at(a.world.mouse_x, a.world.mouse_y)) }
+    if a.vlad.hunts() != a.through {
+        a.through = !a.through
+        let _ = lmk.win.Win.set_style(a.window, -20, LOOKS.to_u64() | if a.through { 0x20 } else { 0 })
+    }
 }
 
 fn App.says(a: App) -> Option<str> {
@@ -296,13 +315,14 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         let was = a.mouse
         let _ = lmk.win.Win.cursor(mut a.mouse)
         a.world.mouse_x = a.mouse.x.to_f64()
+        a.world.mouse_y = a.mouse.y.to_f64()
         a.listen()
         a.watch(was)
         a.carry(was, dt)
-        if a.mouse.x != was.x && a.touched() && lmk.win.Win.key(1) >= 0 { a.vlad.stroke(a.world, a.mouse.x.to_f64()) }
+        a.tease(was)
         if a.now >= next_check {
             next_check = a.now + 1.0
-            if !a.held() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
+            if !a.held() && !a.vlad.hunts() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
             if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { a.world.hour = t.time.hour.to_u64() }
             // The taskbar and other windows sometimes climb over him.
             let _ = lmk.win.Win.place(a.window, 0xFFFFFFFFFFFFFFFF, 0, 0, 0, 0, 0x13)
@@ -310,7 +330,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
             if lmk.win.Win.exists(a.window) == 0 { a.vlad.gone = true }
         }
         // A look takes about two frames, so he does it less often while he should move smoothly.
-        let pause = if a.waiting || a.vlad.mode is .Sleep { 0.8 } else if a.held() || a.now - a.rode < 0.5 { 0.4 } else { 0.25 }
+        let pause = if a.waiting || a.vlad.mode is .Sleep { 0.8 } else if a.held() || a.vlad.hunts() || a.now - a.rode < 0.5 { 0.4 } else { 0.25 }
         if a.now >= next_look { a.look(); next_look = a.now + pause }
         if !a.waiting {
             a.ride()
@@ -330,7 +350,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         }
         if a.visible == a.waiting { a.visible = !a.waiting; let _ = lmk.win.Win.show(a.window, if a.visible { 4 } else { 0 }) }
         if a.now >= next_save { next_save = a.now + 60.0; a.save() }
-        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || a.now - a.rode < 0.5 { 8 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
+        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || a.now - a.rode < 0.5 { 8 } else if a.now - a.eyed < 0.6 { 16 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
         // Sleeps until something happens, but not longer than this.
         let _ = lmk.win.Win.wait(0, 0, ms, 0x04FF, 4)
     }

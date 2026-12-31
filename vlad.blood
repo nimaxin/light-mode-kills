@@ -3,7 +3,12 @@
 namespace lmk.vlad
 
 @derive(Copy, Eq, Show)
-pub enum Mode { Idle, Walk, Run, Hide, Read, Sleep, Bat, Fall, Held, Ash, Grave }
+pub enum Mode {
+    Idle, Walk, Run, Hide, Read, Sleep, Bat, Fall, Held
+    /// He hunts the mouse, and he hangs on it by his teeth.
+    Hunt, Bite
+    Ash, Grave
+}
 
 /// A part of a window's top edge that you can see, so he can stand on it.
 @derive(Copy)
@@ -18,7 +23,7 @@ pub struct World {
     /// The light around him right now, and the light on the whole screen a moment ago.
     light: lmk.light.Light = lmk.light.Light {}
     far: lmk.light.Light = lmk.light.Light {}
-    mouse_x: f64 = 0.0
+    mouse_x: f64 = 0.0, mouse_y: f64 = 0.0
     /// Nobody has touched the mouse or the keyboard for a while.
     away: bool = false
     /// You type, or you click on something else, so he leaves you alone.
@@ -54,10 +59,12 @@ pub struct Vlad {
     turns: f64 = 0.0, spin: f64 = 0.0, bounces: u64 = 0
     /// Your hits since he last stood on something, and the most ever.
     hits: u64 = 0, best: u64 = 0
-    /// How often the mouse went back and forth on him, where it turned, and which way it goes.
-    rubbed: f64 = 0.0, turned_x: f64 = 0.0, swing: f64 = 0.0
+    /// The mouse that strokes him, or the hand that shakes him.
+    rub: lmk.hands.Swing = lmk.hands.Swing {}
     /// Until when his head spins.
     dizzy: f64 = -99.0
+    /// You threw him too hard, and now it is his turn.
+    angry: bool = false
     text: str = "", said: f64 = -99.0
     bits: Vec<Bit> = []
     leaving: bool = false, gone: bool = false
@@ -91,6 +98,11 @@ const POKED: [str; 5] = ["Hey!", "Boing!", "Hihi!", "I am not a button.", "Again
 const THROWN: [str; 4] = ["Ouch!", "Again!", "Mind the cape!", "I meant to do that."]
 const SHAKEN: [str; 3] = ["Everything is spinning.", "I feel sick.", "Stop, stop, stop!"]
 const STROKED: [str; 4] = ["Mmm.", "Vampires don't purr. Prrr.", "A bit to the left.", "Don't tell the other counts."]
+const SEES: [str; 4] = ["A mouse!", "Dinner!", "Stand still, mouse!", "Ooh. It moves."]
+const BITTEN: [str; 4] = ["Got you!", "Nom nom nom.", "Mine!", "Mmmmh. Mouse."]
+const PLASTIC: [str; 4] = ["Tastes like plastic.", "No blood in it.", "Yuck. Batteries.", "I prefer real mice."]
+const LOST: [str; 3] = ["Too fast for me.", "I am 500 years old!", "Next time, mouse."]
+const FLUNG: [str; 3] = ["Waaaaah!", "Not the carousel!", "I let goooo!"]
 const WAKE: [str; 2] = ["I was not sleeping.", "Hm? What? Blood?"]
 const BACK: [str; 3] = ["I am back.", "Death was boring.", "Did you miss me?"]
 
@@ -114,7 +126,7 @@ pub fn Vlad.speech(v: Vlad) -> Option<str> {
 }
 
 /// Whether he moves enough to need every frame.
-pub fn Vlad.lively(v: Vlad) -> bool { v.bits.len() > 0 || v.heat > HOT || v.now < v.dizzy || v.mode is .Run | .Bat | .Fall | .Held | .Ash }
+pub fn Vlad.lively(v: Vlad) -> bool { v.bits.len() > 0 || v.heat > HOT || v.now < v.dizzy || v.mode is .Run | .Bat | .Fall | .Held | .Hunt | .Bite | .Ash }
 
 /// The light on him if he stood at (x, y): beside him counts most, then above him. On a window, its
 /// title bar shines from below, but too little to burn him. `z` is the size of his dots.
@@ -214,7 +226,6 @@ fn Vlad.drift(mut v: Vlad, dt: f64) {
 /// Lets `dt` seconds pass.
 pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
     v.now += dt
-    v.rubbed = std.f64.max(0.0, v.rubbed - 0.8 * dt)
     v.drift(dt)
     if v.dead() { v.rest(w, dt); return }
     v.age += dt
@@ -235,6 +246,8 @@ pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
         .Held => { if v.now - v.since > 0.35 { v.say(HELD, 5.0) }; return }
         .Fall => { v.drop_down(w, dt); return }
         .Bat => { v.flap(w, dt); return }
+        .Hunt => { v.chase(w, dt); return }
+        .Bite => { v.hang(w, dt); return }
         _ => {}
     }
     if v.perch == 0 {
@@ -289,7 +302,8 @@ fn Vlad.relax(mut v: Vlad, w: World, dt: f64) {
     if v.mode is .Walk { v.stride(w, WALK * w.z * dt) }
     if v.now < v.until { return }
     if w.away { v.turn(.Sleep, 1.0); return }
-    if w.busy { v.turn(.Read, 0.0); return }
+    if w.busy { v.angry = false; v.turn(.Read, 0.0); return }
+    if v.angry { v.hunt(w); v.tell("My turn!"); return }
     let luck = v.rng.unit()
     if v.mode is .Walk | .Hide {
         v.turn(.Idle, v.rng.range_f64(3.0, 9.0))
@@ -354,7 +368,7 @@ fn Vlad.land(mut v: Vlad, on: u64) {
     v.turns = 0.0
     v.spin = 0.0
     v.turn(.Idle, 1.5)
-    if v.bounces > 0 { v.say(THROWN, 2.5) }
+    if v.bounces > 0 { v.say(THROWN, 2.5); v.angry = v.rng.unit() < 0.35 }
 }
 
 /// He touches the ground, so he tells you how often you hit him in the air.
@@ -434,16 +448,15 @@ pub fn Vlad.leave(mut v: Vlad, w: World) {
 pub fn Vlad.grab(mut v: Vlad) {
     if v.dead() || v.leaving { return }
     v.perch = 0
-    v.rubbed = 0.0
-    v.swing = 0.0
-    v.turned_x = v.x
+    v.angry = false
+    v.rub = lmk.hands.Swing { at: v.x }
     v.turn(.Held, 0.0)
 }
 pub fn Vlad.drag(mut v: Vlad, w: World, x: f64, y: f64) {
     if !(v.mode is .Held) { return }
     v.x = x
     v.y = std.f64.min(y, w.floor)
-    if v.rub(x, 6.0 * w.z) && v.rubbed > 5.0 { v.rubbed = 0.0; v.dizzy = v.now + 4.0; v.say(SHAKEN, 0.0) }
+    if v.rub.turned(v.now, x, 6.0 * w.z) && v.rub.count >= 8 { v.rub.count = 0; v.dizzy = v.now + 4.0; v.say(SHAKEN, 0.0) }
 }
 pub fn Vlad.drop(mut v: Vlad, w: World, vx: f64, vy: f64) {
     if !(v.mode is .Held) { return }
@@ -472,23 +485,77 @@ pub fn Vlad.tap(mut v: Vlad, w: World, side: f64) {
 /// You stroke him with the mouse, without pressing a button.
 pub fn Vlad.stroke(mut v: Vlad, w: World, x: f64) {
     if !(v.mode is .Idle | .Walk | .Read | .Sleep) || v.heat > HOT { return }
-    if !v.rub(x, 3.0 * w.z) || v.rubbed < 2.0 { return }
+    if !v.rub.turned(v.now, x, 3.0 * w.z) || v.rub.count < 3 { return }
     v.turn(.Idle, 2.0)
     v.glad = v.now
     v.bits.push(Bit { x: v.x + v.rng.range_f64(-10.0, 6.0) * w.z, y: v.y - 24.0 * w.z, vx: v.rng.range_f64(-4.0, 4.0) * w.z, vy: -14.0 * w.z, life: 1.1, size: 1, kind: .Heart })
     v.say(STROKED, 8.0)
 }
 
-/// Whether the mouse just turned around, after it went at least this far.
-fn Vlad.rub(mut v: Vlad, x: f64, least: f64) -> bool {
-    let far = x - v.turned_x
-    if std.f64.abs(far) < least { return false }
-    v.turned_x = x
-    let side = if far > 0.0 { 1.0 } else { -1.0 }
-    if side == v.swing { return false }
-    v.swing = side
-    v.rubbed += 1.0
-    true
+/// You tease him with the mouse, so he goes after it.
+pub fn Vlad.hunt(mut v: Vlad, w: World) {
+    v.angry = false
+    if !(v.mode is .Idle | .Walk | .Read | .Sleep) || v.heat > HOT { return }
+    v.dir = if w.mouse_x < v.x { -1.0 } else { 1.0 }
+    v.turn(.Hunt, 0.5)
+    v.say(SEES, 0.0)
+}
+/// He is after the mouse, so your clicks must go through him.
+pub fn Vlad.hunts(v: Vlad) -> bool { v.mode is .Hunt | .Bite }
+
+/// First he only looks at it. Then he flies after it as a bat, faster and faster.
+fn Vlad.chase(mut v: Vlad, w: World, dt: f64) {
+    // When you work he stops at once. Light stops him too.
+    if w.busy || v.heat > HOT { v.fall(0.0, 0.0); return }
+    if v.now < v.until { return }
+    if v.now - dt < v.until { v.perch = 0; v.puff(w, 9, false) }
+    let dx = w.mouse_x - v.x
+    let dy = w.mouse_y + 5.0 * w.z - v.y
+    let left = std.f64.hypot(dx, dy)
+    let hunted = v.now - v.until
+    let far = (80.0 + 32.0 * hunted) * w.z * dt
+    if left < 9.0 * w.z + far {
+        v.vx = 0.0
+        v.vy = 0.0
+        v.rub = lmk.hands.Swing { at: w.mouse_x }
+        v.puff(w, 8, false)
+        v.turn(.Bite, 6.0)
+        v.say(BITTEN, 0.0)
+        return
+    }
+    if hunted > 6.0 { v.puff(w, 5, false); v.fall(0.0, 0.0); v.say(LOST, 0.0); return }
+    v.x += dx / left * far
+    v.y += dy / left * far + std.f64.sin(v.now * 13.0) * 24.0 * w.z * dt
+}
+
+/// He hangs on the mouse and swings when it moves. Shake it and he flies off.
+fn Vlad.hang(mut v: Vlad, w: World, dt: f64) {
+    if w.busy || v.heat > HOT { v.fall(0.0, 0.0); return }
+    if v.now >= v.until { v.fall(0.0, -50.0 * w.z); v.say(PLASTIC, 0.0); return }
+    if v.rub.turned(v.now, w.mouse_x, 8.0 * w.z) && v.rub.count >= 7 {
+        v.fall(std.f64.clamp(v.vx, -260.0 * w.z, 260.0 * w.z), -120.0 * w.z)
+        v.spin = 6.0
+        v.dizzy = v.now + 4.0
+        v.say(FLUNG, 0.0)
+        return
+    }
+    if dt <= 0.0 { return }
+    // His middle is always this far from the mouse, like something on a string.
+    let string = 16.0 * w.z
+    let y = v.y - 11.0 * w.z
+    let dx = v.x + v.vx * dt - w.mouse_x
+    let dy = y + (v.vy + GRAVITY * w.z * dt) * dt - w.mouse_y
+    let far = std.f64.max(std.f64.hypot(dx, dy), 0.01)
+    let to_x = w.mouse_x + dx / far * string
+    let to_y = w.mouse_y + dy / far * string
+    let most = 700.0 * w.z
+    let keep = std.f64.max(0.0, 1.0 - 1.6 * dt)
+    v.vx = std.f64.clamp((to_x - v.x) / dt, 0.0 - most, most) * keep
+    v.vy = std.f64.clamp((to_y - y) / dt, 0.0 - most, most) * keep
+    v.x = to_x
+    v.y = to_y + 11.0 * w.z
+    // His head points at the mouse.
+    v.turns = if std.f64.abs(dy) >= std.f64.abs(dx) { if dy >= 0.0 { 0.0 } else { 2.0 } } else if dx < 0.0 { 1.0 } else { 3.0 }
 }
 
 /// The window under him moved by this much.

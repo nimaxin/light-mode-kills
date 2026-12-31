@@ -126,6 +126,8 @@ fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> (Vec<str>, bool) {
         .Hide => (lmk.art.HIDE.to_vec(), false)
         .Read => if ms / 1300 % 2 == 0 { (lmk.art.READ.to_vec(), false) } else { (lmk.art.READ_ON.to_vec(), false) }
         .Sleep => (lmk.art.SHUT.to_vec(), false)
+        .Hunt => if v.now < v.until { (lmk.art.LOOK.to_vec(), back) } else if ms / 90 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
+        .Bite => (lmk.art.HOLD.to_vec(), false)
         .Bat => if ms / 110 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
         .Ash => (lmk.art.ASH.to_vec(), false)
         .Grave => (lmk.art.GRAVE.to_vec(), false)
@@ -167,7 +169,7 @@ fn Canvas.bit(mut c: Canvas, b: lmk.vlad.Bit, x: i64, y: i64, z: i64) {
     }
 }
 
-/// What he says. The bubble floats `up` dots above his feet, or beside him if there is no room.
+/// What he says. The bubble floats `up` dots above his feet, or beside him if that is 0 or if there is no room.
 /// `ceiling` is the top of the screen on this canvas.
 fn Canvas.bubble(mut c: Canvas, text: str, x: i64, y: i64, up: i64, z: i64, ceiling: i64, angry: bool) {
     let s = letters(z)
@@ -178,7 +180,7 @@ fn Canvas.bubble(mut c: Canvas, text: str, x: i64, y: i64, up: i64, z: i64, ceil
     let w = most * s + 8 * z
     let h = lines.len().to_i64() * row - 2 * s + 5 * z
     let above = y - up * z - h - 3 * z
-    let beside = above - z < ceiling
+    let beside = up == 0 || above - z < ceiling
     let left = if !beside { x - w / 2 } else if x > c.w / 2 { x - 15 * z - w } else { x + 15 * z }
     let l = std.num.max(std.num.min(left, c.w - w - 2 * z), 2 * z)
     let t = if beside { std.num.max(y - 24 * z, ceiling + 2 * z) } else { above }
@@ -210,18 +212,19 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     let shake = if hot { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
     let l = x - wide / 2 + shake
     // The light line under his shoes covers the edge he stands on.
-    let ground = if v.mode is .Bat { y } else { y + z }
+    let bat = v.mode is .Bat || (v.mode is .Hunt && v.now >= v.until)
+    let ground = if bat { y } else { y + z }
     // A gravestone grows out of the ground. When he reads he sits down behind it, so you see more of
     // your screen.
     let grown = std.f64.clamp((v.now - v.since) / 0.5, 0.0, 1.0)
     let hidden = if v.mode is .Grave { ((1.0 - grown) * high.to_f64()).to_i64() / z * z } else if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 }
     let t = ground - high + hidden
-    if !(v.mode is .Bat | .Fall | .Held) { c.rect(l + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
+    if !(bat || v.mode is .Fall | .Held | .Bite) { c.rect(l + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
     if hot { c.flames(art, l, t, z, flip, v.now, v.heat) }
     let toast = if v.dead() { 0u32 } else { std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32() }
     let quarters = (std.f64.floor(v.turns).to_i64() % 4 + 4) % 4
-    let shades = v.shades && !(v.mode is .Bat | .Hide | .Ash | .Grave)
-    if tumbles && quarters != 0 {
+    let shades = v.shades && !(bat || v.mode is .Hide | .Ash | .Grave)
+    if quarters != 0 && v.mode is .Fall | .Bite {
         c.turned(art, x + shake, y - 11 * z, z, quarters, toast)
         if shades { c.turned(lmk.art.SHADES, x + shake, y - 11 * z, z, quarters, 0) }
     } else {
@@ -243,7 +246,8 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
         c.rect(x - full / 2, bar, full, z, PAPER)
         c.rect(x - full / 2, bar, (full.to_f64() * v.hp / 100.0).to_i64(), z, RED)
     }
-    let up = if v.mode is .Bat { 13 } else if v.dead() { 21 } else if hot { 35 } else { 26 }
+    // On the mouse he talks beside himself, so that you still see where you point.
+    let up = if v.mode is .Bite { 0 } else if bat { 13 } else if v.dead() { 21 } else if hot { 35 } else { 26 }
     let ceiling = std.f64.round(w.ceiling).to_i64() - top
     if says is .Some(text) { c.bubble(text, x, y, up, z, ceiling, hot) }
 }

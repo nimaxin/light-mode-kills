@@ -13,7 +13,7 @@ Package {
             "GetWindow", "GetWindowLongPtrW", "GetWindowTextW", "GetWindowThreadProcessId", "IsIconic", "IsWindow", "IsWindowVisible", "IsZoomed", "LoadCursorW",
             "LoadLibraryW", "MonitorFromPoint", "MsgWaitForMultipleObjectsEx", "OpenClipboard", "OpenProcess", "PeekMessageW", "PostMessageW",
             "QueryFullProcessImageNameW", "ReleaseCapture", "ReleaseDC", "RtlMoveMemory", "SelectObject", "SetCapture", "SetClassLongPtrW", "SetClipboardData",
-            "SetDIBits", "SetForegroundWindow", "SetProcessDpiAwarenessContext", "SetStretchBltMode", "SetWindowPos", "ShowWindow", "StretchBlt",
+            "SetDIBits", "SetForegroundWindow", "SetProcessDpiAwarenessContext", "SetStretchBltMode", "SetWindowLongPtrW", "SetWindowPos", "ShowWindow", "StretchBlt",
             "TrackPopupMenuEx", "UpdateLayeredWindow", "WindowFromPoint", "@indirect"
         ]
         // "libvcruntime" puts Microsoft's small C runtime inside the .exe, so that it also starts on a PC

@@ -254,6 +254,34 @@ pub const DIZZY: [str; 24] = [
     ".......qqq..qqq.......",
 ]
 
+/// Hanging on the mouse by his hands and his teeth.
+pub const HOLD: [str; 24] = [
+    ".......qqqqqqqq.......",
+    ".....qqkkkkkkkkqq.....",
+    ".qq.qkkkkkhhkkkkkq.qq.",
+    "qssqkkkkhhhhhhkkkkqssq",
+    "qssqkkkkkkkkkkkkkkqssq",
+    "qvvqkksssskksssskkqvvq",
+    "qvvqksssssssssssskqvvq",
+    "qvvvssssssssssssssvvvq",
+    ".qvvssskssssssksssvvq.",
+    ".qvvssksksssskskssvvq.",
+    "qCqqssssswmmwsssssqqCq",
+    "qCrqdssssmmmmssssdqrCq",
+    "qCRrqdsssmppmsssdqrRCq",
+    "qcCRrrddddddddddrrRCcq",
+    ".qcCRrrwwbbbbwwrrRCcq.",
+    ".qccCRrwwwbbwwwrRCccq.",
+    "..qcCRvvwwwwwwvvRCcq..",
+    "..qccCRvvwwwwvvRCccq..",
+    ".qcccCRvvvvvvvvRCcccq.",
+    ".qccccCRvvvvvvRCccccq.",
+    "qcccccCRvvvvvvRCcccccq",
+    ".qqqqqqkkkqqkkkqqqqqq.",
+    "......qkkkqqkkkq......",
+    ".......qqq..qqq.......",
+]
+
 /// Reading while you work.
 pub const READ: [str; 24] = [
     ".......qqqqqqqq.......",

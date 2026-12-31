@@ -60,6 +60,7 @@ pub extern service Win {
     fn minimised(window: u64) -> i32 = "IsIconic"
     fn maximised(window: u64) -> i32 = "IsZoomed"
     fn style(window: u64, which: i32) -> u64 = "GetWindowLongPtrW"
+    fn set_style(window: u64, which: i32, value: u64) -> u64 = "SetWindowLongPtrW"
     fn bounds(window: u64, what: u32, mut rect: Rect, size: u32) -> i32 = "DwmGetWindowAttribute"
     fn cloaked(window: u64, what: u32, mut value: u32, size: u32) -> i32 = "DwmGetWindowAttribute"
     fn class(window: u64, @ptr mut out: [u16], room: i32) -> i32 = "GetClassNameW"
