@@ -375,6 +375,20 @@ pub const BAT_DOWN: [str; 10] = [
     "..q....q......q....q..",
 ]
 
+/// His umbrella, for places that stay bright.
+pub const UMBRELLA: [str; 10] = [
+    "........qqqqqqqqqq........",
+    ".....qqqqkkkkkkkkqqqq.....",
+    "...qqqkkkkkkkkkkkkkkqqq...",
+    "..qqkkhhhhkkkkkkkkkkkkqq..",
+    ".qqkkhhhhhkkkkkkkkkkkkkqq.",
+    "qqkkkhhkkkkkvkkkkkvkkkkkqq",
+    "qkkkkkvkkkkkvkkkkkvkkkkkvq",
+    "qkkkkkvkkkkkvkkkkkvkkkkkvq",
+    "qkkqqkvkkqqkvkkqqkvkkqqkvq",
+    "qqqqqqqqqqqqqqqqqqqqqqqqqq",
+]
+
 /// His left wing. He has them only while he drinks in the air.
 pub const WING_UP: [str; 9] = [
     "qq......",

@@ -38,7 +38,7 @@ test "burns to ash when there is no dark place, and rises when the light is gone
     assert v.dead()
     let lived = v.age
     assert lived > 6.0 && lived < 10.0
-    wait(mut v, bright, 60.0)
+    wait(mut v, bright, 12.0)
     assert v.mode is .Grave
     assert v.age == lived
     wait(mut v, lit(0.0, 0.0), 8.0)
@@ -433,4 +433,59 @@ test "leaves his drink when you work, when it is gone and when it is bright" {
     v.serve(4.0)
     wait(mut v, bright, 0.5)
     assert !(v.mode is .Drink)
+}
+
+/// Lets him die in a place that stays bright, and waits until he is back.
+fn prepared(w: World) -> Vlad {
+    let v = start(900.0)
+    wait(mut v, w, 45.0)
+    v
+}
+
+test "comes back with an umbrella when it stays bright, and folds it in the dark" {
+    let bright = lit(0.0, 1920.0)
+    let v = prepared(bright)
+    assert !v.dead()
+    assert v.umbrella
+    for _ in 0..6000u64 { v.step(bright, 1.0 / 60.0); assert v.hp == 100.0; assert v.umbrella }
+    wait(mut v, lit(0.0, 0.0), 30.0)
+    assert !v.umbrella
+    assert !v.dead()
+}
+
+test "floats down on his umbrella" {
+    let bright = lit(0.0, 1920.0)
+    let v = prepared(bright)
+    v.grab()
+    v.drag(bright, 900.0, 300.0)
+    v.drop(bright, 900.0, -900.0)
+    let falls: u64 = 0
+    for _ in 0..1200u64 { v.step(bright, 1.0 / 60.0); if v.mode is .Fall { falls += 1; assert v.vy <= 42.0 * bright.z + 0.001; assert v.turns == 0.0 } }
+    // That takes more than four seconds.
+    assert falls > 240
+    assert v.y == 1040.0
+    assert v.umbrella && v.hp == 100.0
+}
+
+test "loses his umbrella when you shake him" {
+    let bright = lit(0.0, 1920.0)
+    let v = prepared(bright)
+    v.grab()
+    for i in 0..60u64 { v.drag(bright, 900.0 + std.f64.sin(i.to_f64() * 0.5) * 60.0, 600.0); v.step(bright, 1.0 / 60.0) }
+    assert !v.umbrella
+    wait(mut v, bright, 1.0)
+    assert v.hp < 100.0
+}
+
+test "takes a walk in the sun under his umbrella" {
+    let bright = lit(0.0, 1920.0)
+    let v = prepared(bright)
+    let walked: f64 = 0.0
+    for _ in 0..3600u64 {
+        let x = v.x
+        v.step(bright, 1.0 / 60.0)
+        if v.mode is .Walk { walked += std.f64.abs(v.x - x) }
+    }
+    assert walked > 100.0
+    assert v.hp == 100.0
 }

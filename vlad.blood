@@ -55,6 +55,8 @@ pub struct Vlad {
     age: f64 = 0.0
     /// Sunglasses on: light can't hurt him.
     shades: bool = false
+    /// He brings one after he died in a place that stays bright, and `sunny` is when he last needed it.
+    umbrella: bool = false, sunny: f64 = 0.0
     now: f64 = 0.0, since: f64 = 0.0, until: f64 = 1.0
     /// When he last flew, made a joke about an app, smiled, burned, and lay in a bright place.
     flew: f64 = -99.0, joked: f64 = 0.0, glad: f64 = -99.0, burned: f64 = -99.0, dark: f64 = 0.0
@@ -117,6 +119,7 @@ const FLUNG: [str; 3] = ["Waaaaah!", "Not the carousel!", "I let goooo!"]
 const SMELLS: [str; 4] = ["Red! Drop me here!", "Ooh! Let go, let go!", "I smell dinner. Drop me!", "Is that blood? Drop me!"]
 const SIPS: [str; 4] = ["Slurp.", "Sluuuurp.", "Glug glug glug.", "Mmmmh."]
 const WAKE: [str; 2] = ["I was not sleeping.", "Hm? What? Blood?"]
+const DRY: [str; 3] = ["Ha! I brought an umbrella.", "Try again, light mode.", "I came prepared this time."]
 const BACK: [str; 3] = ["I am back.", "Death was boring.", "Did you miss me?"]
 
 pub fn Vlad.new(x: f64, y: f64, seed: u64) -> Vlad { Vlad { x, y, rng: std.rand.seeded(seed) } }
@@ -246,7 +249,10 @@ pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
     v.drift(dt)
     if v.dead() { v.rest(w, dt); return }
     v.age += dt
-    let light = if v.shades { 0.0 } else { feel(w.light, w.z, v.x, v.y, v.perch != 0) }
+    let light = feel(w.light, w.z, v.x, v.y, v.perch != 0)
+    if light > FINE { v.sunny = v.now }
+    if v.umbrella && v.now - v.sunny > 8.0 && v.mode is .Idle | .Walk { v.umbrella = false; v.tell("No sun. Good.") }
+    if v.shades || v.umbrella { light = 0.0 }
     // Sunglasses don't help against fire.
     if v.torch != 0.0 { v.fire = v.now + 0.9 }
     if v.ablaze() { light = 1.0 }
@@ -351,7 +357,7 @@ fn Vlad.stride(mut v: Vlad, w: World, far: f64) {
     let x = v.x + v.dir * far
     // He never strolls into the light by himself.
     let ahead = std.f64.clamp(x + v.dir * 14.0 * w.z, lo, std.f64.max(lo, hi))
-    if v.mode is .Walk && !v.shades && spot(w.light, w.z, ahead, v.y, v.perch != 0) > HOT { v.dir = 0.0 - v.dir; v.turn(.Idle, 1.5); return }
+    if v.mode is .Walk && !v.shades && !v.umbrella && spot(w.light, w.z, ahead, v.y, v.perch != 0) > HOT { v.dir = 0.0 - v.dir; v.turn(.Idle, 1.5); return }
     if (x < lo && v.dir < 0.0) || (x > hi && v.dir > 0.0) { v.dir = 0.0 - v.dir } else { v.x = x }
 }
 
@@ -367,6 +373,8 @@ fn Vlad.drop_down(mut v: Vlad, w: World, dt: f64) {
     if v.x < l || v.x > r { v.x = std.f64.clamp(v.x, l, r); v.vx = 0.0 - v.vx * 0.6; v.spin = 0.0 - v.spin }
     let roof = w.ceiling + TALL * w.z
     if v.y < roof && v.vy < 0.0 { v.y = roof; v.vy = 0.0 - v.vy * 0.4 }
+    // An umbrella is a good parachute.
+    if v.umbrella { v.vy = std.f64.min(v.vy, 42.0 * w.z); v.vx *= std.f64.max(0.0, 1.0 - dt); v.spin = 0.0; v.turns = 0.0 }
     if v.vy <= 0.0 { return }
     let ground = w.floor
     let on: u64 = 0
@@ -425,6 +433,7 @@ fn Vlad.die(mut v: Vlad, w: World) {
     v.hp = 0.0
     v.heat = 0.0
     v.fire = -99.0
+    v.umbrella = false
     v.text = ""
     v.puff(w, 34, true)
     if !(v.mode is .Idle | .Walk | .Run | .Hide | .Read | .Sleep) { v.perch = 0 }
@@ -442,6 +451,13 @@ fn Vlad.rest(mut v: Vlad, w: World, dt: f64) {
     if v.mode is .Ash { if v.now >= v.until { v.turn(.Grave, 7.0); v.dark = v.now }; return }
     if !v.shades && spot(w.light, w.z, v.x, v.y, v.perch != 0) > HOT { v.dark = v.now }
     if v.now >= v.until && v.now - v.dark > 3.0 { v.rise(w) }
+    else if v.now - v.since > 20.0 {
+        // It will never be dark here. He has a plan.
+        v.umbrella = true
+        v.sunny = v.now
+        v.rise(w)
+        v.say(DRY, 0.0)
+    }
 }
 
 /// Out of the grave, as a bat, with a new life.
@@ -483,7 +499,11 @@ pub fn Vlad.drag(mut v: Vlad, w: World, x: f64, y: f64) {
     if !(v.mode is .Held) { return }
     v.x = x
     v.y = std.f64.min(y, w.floor)
-    if v.rub.turned(v.now, x, 6.0 * w.z) && v.rub.count >= 6 { v.rub.count = 0; v.dizzy = v.now + 4.0; v.say(SHAKEN, 0.0) }
+    if v.rub.turned(v.now, x, 6.0 * w.z) && v.rub.count >= 6 {
+        v.rub.count = 0
+        v.dizzy = v.now + 4.0
+        if v.umbrella { v.umbrella = false; v.puff(w, 6, false); v.tell("My umbrella!") } else { v.say(SHAKEN, 0.0) }
+    }
 }
 pub fn Vlad.drop(mut v: Vlad, w: World, vx: f64, vy: f64) {
     if !(v.mode is .Held) { return }

@@ -266,7 +266,14 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     let toast = if v.dead() { 0u32 } else { std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32() }
     let quarters = (std.f64.floor(v.turns).to_i64() % 4 + 4) % 4
     let shades = v.shades && !(bat || v.mode is .Hide | .Ash | .Grave)
-    if v.mode is .Drink {
+    let dry = v.umbrella && !(bat || hot || v.mode is .Hide | .Bite | .Ash | .Grave)
+    if dry {
+        // He holds it in the hand on the side he looks to.
+        let side = if v.dir < 0.0 { 0 - z } else { z }
+        c.picture(lmk.art.UMBRELLA, x + 4 * side - 13 * z, t - 9 * z, z, v.dir < 0.0, ground, 0)
+        c.rect(x + 10 * side, t, z, 16 * z, 0xFFA79CC6)
+    }
+    if v.mode is .Drink && !dry {
         let wing = if (v.now * 9.0).to_i64() % 2 == 0 { lmk.art.WING_UP.to_vec() } else { lmk.art.WING_DOWN.to_vec() }
         c.picture(wing, x - 17 * z, t + 7 * z, z, false, ground, toast)
         c.picture(wing, x + 9 * z, t + 7 * z, z, true, ground, toast)
@@ -295,7 +302,7 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
         c.rect(x - full / 2, bar, (full.to_f64() * v.hp / 100.0).to_i64(), z, RED)
     }
     // On the mouse he talks beside himself, so that you still see where you point.
-    let up = if v.mode is .Bite { 0 } else if bat { 13 } else if v.dead() { 21 } else if hot { 35 } else { 26 }
+    let up = if v.mode is .Bite { 0 } else if bat { 13 } else if v.dead() { 21 } else if hot { 35 } else if dry { 36 } else { 26 }
     let ceiling = std.f64.round(w.ceiling).to_i64() - top
     if says is .Some(text) { c.bubble(text, x, y, up, z, ceiling, hot) }
 }

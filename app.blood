@@ -6,6 +6,7 @@ const TITLE: str = "Light Mode Kills"
 const HELLO: u32 = 0x8001
 
 const ARRIVED: [str; 3] = ["Good evening.", "I am awake.", "So. We meet again."]
+const CHEER: [str; 5] = ["Nice shot!", "And stay out!", "Bye bye!", "Good human.", "That one could fly."]
 const COOL: [str; 2] = ["Deal with it.", "Light mode? What light mode?"]
 
 struct App {
@@ -253,7 +254,10 @@ fn App.muster(mut a: App) needs { lmk.win.Win } {
 /// You click on a hunter, so he flies away.
 fn App.flick(mut a: App) {
     let x = a.mouse.x.to_f64()
-    if a.mob.at(a.world, x, a.mouse.y.to_f64()) is .Some(i) { a.mob.flick(a.world, i, if x > a.mob.hunters[i].x { 1.0 } else { -1.0 }) }
+    if a.mob.at(a.world, x, a.mouse.y.to_f64()) is .Some(i) {
+        a.mob.flick(a.world, i, if x > a.mob.hunters[i].x { 1.0 } else { -1.0 })
+        a.vlad.tell(CHEER[a.vlad.rng.below(5)])
+    }
 }
 
 fn App.held(a: App) -> bool { a.vlad.mode is .Held }
@@ -293,7 +297,7 @@ fn App.save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
 
 fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
     let age = if a.vlad.dead() { 0 } else { a.age() }
-    let news: Vec<str> = [if a.vlad.dead() { "Dead. He comes back when it is dark." } else { "Alive for ${lmk.life.span(age)}" }, "Longest life: ${lmk.life.span(std.num.max(a.life.record, age))}"]
+    let news: Vec<str> = [if a.vlad.dead() { "Dead. But not for long." } else { "Alive for ${lmk.life.span(age)}" }, "Longest life: ${lmk.life.span(std.num.max(a.life.record, age))}"]
     if a.vlad.best > 2 { news.push("Best juggling: ${a.vlad.best} hits") }
     if a.mob.best > 0 { news.push("Most vampire hunters beaten: ${a.mob.best}") }
     match lmk.menu.open(a.glass.window, news, a.vlad.shades, a.life.graves) {
@@ -328,6 +332,9 @@ fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
                     a.press = a.mouse
                     a.grip_x = a.vlad.x - a.mouse.x.to_f64()
                     a.grip_y = a.vlad.y - a.mouse.y.to_f64()
+                    // A click is too short to smell something, and the last smell is gone.
+                    a.meal.smell = .None
+                    a.meal.next = a.now + 0.3
                     a.vlad.grab()
                     let _ = lmk.win.Win.capture(a.glass.window)
                 }

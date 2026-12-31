@@ -32,6 +32,7 @@ const ENOUGH: u64 = 5
 const PATIENCE: f64 = 8.0
 /// The rest they need before they come back.
 const REST: f64 = 40.0
+const BONK: [str; 5] = ["Bonk!", "Take that!", "Got him!", "Mind your hat!", "Bowling night!"]
 /// Who killed him, if they did.
 pub const KILLER: str = "a vampire hunter"
 
@@ -98,6 +99,7 @@ pub fn Mob.step(mut m: Mob, mut v: lmk.vlad.Vlad, w: lmk.vlad.World, dt: f64) {
             h.vy = -150.0 * w.z
             m.beaten += 1
             m.strike += 1
+            if m.strike == 1 { v.tell(BONK[v.rng.below(5)]) }
         }
     }
     m.hunters.retain { h => h.y < w.floor + 60.0 * w.z && h.x > w.left - 40.0 * w.z && h.x < w.right + 40.0 * w.z }
