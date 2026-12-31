@@ -1,0 +1,137 @@
+/// Vampire hunters with torches. They only come when you keep playing with him, and they give up
+/// when you stop. Nothing here talks to Windows.
+namespace lmk.mob
+
+/// `x` and `y` are the place of his feet, like Vlad's.
+pub struct Hunter {
+    x: f64, y: f64
+    vx: f64 = 0.0, vy: f64 = 0.0
+    dir: f64 = 1.0
+    /// He was hit and flies away, turning by this many quarters so far.
+    hit: bool = false, turns: f64 = 0.0
+    /// He is close enough to use his torch.
+    near: bool = false
+}
+
+pub struct Mob {
+    hunters: Vec<Hunter> = []
+    now: f64 = 0.0
+    /// Whether they hunt him, when the next one comes, and when they last gave up.
+    on: bool = false, next: f64 = 0.0, over: f64 = -99.0
+    /// When you last touched him or a hunter, and how often without a long break.
+    touched: f64 = -99.0, touches: u64 = 0
+    beaten: u64 = 0, best: u64 = 0
+    /// How many he knocked over since you threw him.
+    strike: u64 = 0
+}
+
+/// The most hunters at the same time.
+pub const MOST: u64 = 3
+/// They come after this many clicks and throws, and leave this many seconds after the last one.
+const ENOUGH: u64 = 5
+const PATIENCE: f64 = 8.0
+/// The rest they need before they come back.
+const REST: f64 = 40.0
+/// Who killed him, if they did.
+pub const KILLER: str = "a vampire hunter"
+
+/// Half of a hunter's width and all of his height, in dots of the picture.
+pub const HALF: f64 = 10.0
+pub const TALL: f64 = 20.0
+const GRAVITY: f64 = 330.0
+
+/// You clicked on him or on a hunter, or you threw him.
+pub fn Mob.touch(mut m: Mob) {
+    m.touches = if m.now - m.touched < 6.0 { m.touches + 1 } else { 1 }
+    m.touched = m.now
+}
+
+/// How many hunters still stand.
+fn Mob.standing(m: Mob) -> u64 {
+    let n: u64 = 0
+    for h in m.hunters { if !h.hit { n += 1 } }
+    n
+}
+
+/// Lets `dt` seconds pass. Call it before his own step, because their torches burn him there.
+pub fn Mob.step(mut m: Mob, mut v: lmk.vlad.Vlad, w: lmk.vlad.World, dt: f64) {
+    m.now += dt
+    v.torch = 0.0
+    // You work, so there is no game.
+    if w.busy { m.end(mut v); m.hunters = []; m.touches = 0; return }
+    if !m.on && m.touches >= ENOUGH && m.now - m.touched < 1.0 && m.now - m.over > REST && !v.dead() && !v.leaving {
+        m.on = true
+        m.beaten = 0
+        m.next = m.now + 0.8
+    }
+    if m.on && (v.dead() || v.leaving || m.now - m.touched > PATIENCE) { m.end(mut v) }
+    if m.on && m.now >= m.next && m.standing() < std.num.min(1 + m.beaten / 3, MOST) && m.hunters.len() < MOST {
+        // The first one tells you what to do. They come from the side that is farther away.
+        if m.beaten == 0 && m.hunters.len() == 0 { v.tell("Vampire hunters! Throw me at them!") }
+        let left = v.x > (w.left + w.right) / 2.0
+        if m.beaten % 3 == 2 { left = !left }
+        m.hunters.push(Hunter { x: if left { w.left - HALF * w.z } else { w.right + HALF * w.z }, y: w.floor, dir: if left { 1.0 } else { -1.0 } })
+        m.next = m.now + std.f64.max(0.9, 3.0 - 0.15 * m.beaten.to_f64())
+    }
+    if !(v.mode is .Fall) { if m.strike > 1 { v.tell(if m.strike == 2 { "Strike!" } else { "Triple strike!" }) }; m.strike = 0 }
+    let fast = std.f64.hypot(v.vx, v.vy)
+    for h in mut m.hunters {
+        if h.hit {
+            h.vy += GRAVITY * w.z * dt
+            h.x += h.vx * dt
+            h.y += h.vy * dt
+            h.turns += h.vx / w.z / 30.0 * dt
+            continue
+        }
+        h.y = w.floor
+        let far = v.x - h.x
+        let pace = (17.0 + std.f64.min(1.0 * m.beaten.to_f64(), 20.0)) * w.z * dt
+        h.near = m.on && std.f64.abs(far) < 17.0 * w.z && v.y > h.y - 14.0 * w.z && !(v.mode is .Fall | .Held)
+        if !m.on { h.x += h.dir * pace * 3.0; continue }
+        h.dir = if far > 0.0 { 1.0 } else { -1.0 }
+        if std.f64.abs(far) > 14.0 * w.z { h.x += h.dir * pace }
+        if h.near { v.torch = h.dir }
+        // He falls on a hunter.
+        if v.mode is .Fall && fast > 50.0 * w.z && std.f64.hypot(far, v.y - h.y) < 17.0 * w.z {
+            h.hit = true
+            h.vx = v.vx * 0.8 + (if v.vx >= 0.0 { 40.0 } else { -40.0 }) * w.z
+            h.vy = -150.0 * w.z
+            m.beaten += 1
+            m.strike += 1
+        }
+    }
+    m.hunters.retain { h => h.y < w.floor + 60.0 * w.z && h.x > w.left - 40.0 * w.z && h.x < w.right + 40.0 * w.z }
+}
+
+/// They give up, and he tells you how many you beat.
+fn Mob.end(mut m: Mob, mut v: lmk.vlad.Vlad) {
+    if !m.on { return }
+    m.on = false
+    m.over = m.now
+    m.touches = 0
+    if m.beaten > 0 && !v.dead() {
+        if m.beaten > m.best { v.tell("${count(m.beaten)}! A new record.") } else { v.tell("${count(m.beaten)}. My hero.") }
+    }
+    m.best = std.num.max(m.best, m.beaten)
+    // They walk away from him.
+    for h in mut m.hunters { h.near = false; h.dir = if h.x < v.x { -1.0 } else { 1.0 } }
+}
+fn count(n: u64) -> str { if n == 1 { "1 hunter" } else { "$n hunters" } }
+
+/// The hunter at a place on the screen, if there is one.
+pub fn Mob.at(m: Mob, w: lmk.vlad.World, x: f64, y: f64) -> Option<u64> {
+    for i in 0..m.hunters.len() {
+        let h = m.hunters[i]
+        if !h.hit && std.f64.abs(x - h.x) <= (HALF + 3.0) * w.z && y > h.y - (TALL + 6.0) * w.z && y <= h.y + 6.0 * w.z { return .Some(i) }
+    }
+    .None
+}
+
+/// You flick a hunter away. `side` says where on him you clicked, from -1 to 1.
+pub fn Mob.flick(mut m: Mob, w: lmk.vlad.World, i: u64, side: f64) {
+    m.hunters[i].hit = true
+    m.hunters[i].near = false
+    m.hunters[i].vx = (if side > 0.0 { -90.0 } else { 90.0 }) * w.z
+    m.hunters[i].vy = -170.0 * w.z
+    m.beaten += 1
+}

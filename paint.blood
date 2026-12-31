@@ -181,6 +181,36 @@ fn Canvas.straw(mut c: Canvas, x: i64, y: i64, z: i64, side: i64, now: f64) {
     for i in 2..STRAW { if (i + (now * 16.0).to_i64()) % 5 < 3 { c.rect(x + side * i * z, y + i * STRAW_DOWN / STRAW * z, z, z, RED) } }
 }
 
+/// The window of a hunter, in dots of the picture, and how much of it is below his feet.
+pub const HUNTER_WIDE: i64 = 32
+pub const HUNTER_HIGH: i64 = 34
+pub const HUNTER_BELOW: i64 = 4
+
+/// Draws a hunter with his torch. The rest of his window is invisible but feels the mouse, so that
+/// he is easy to hit.
+pub fn Canvas.hunter(mut c: Canvas, h: lmk.mob.Hunter, z: i64, now: f64) {
+    std.slice.fill(mut c.dots.view_of_mut(), if h.hit { 0 } else { 0x01000000 })
+    let x = c.w / 2
+    let y = c.h - HUNTER_BELOW * z
+    let ms = (now * 1000.0).to_i64()
+    if h.hit {
+        c.turned(lmk.art.HUNTER, x, y - 10 * z, z, (std.f64.floor(h.turns).to_i64() % 4 + 4) % 4, 0)
+        return
+    }
+    let art: Vec<str> = if h.near || ms / 170 % 2 == 0 { lmk.art.HUNTER.to_vec() } else { lmk.art.HUNTER_STEP.to_vec() }
+    // Close to him, he waves the torch.
+    let side: i64 = if h.dir < 0.0 { -1 } else { 1 }
+    let reach: i64 = if h.near { 9 + ms / 120 % 3 } else { 7 }
+    let up: i64 = if h.near { 8 } else { 10 }
+    c.rect(x + side * reach * z, y - up * z, z, 6 * z, 0xFF7A4F30)
+    for i in -1..2i64 {
+        let wave = std.f64.sin(now * 17.0 + i.to_f64() * 1.9 + h.x * 0.05)
+        let tall: i64 = (if i == 0 { 5 } else { 3 }) + if wave > 0.2 { 1 } else { 0 }
+        for j in 0..tall { c.rect(x + (side * reach + i) * z, y - (up + 1 + j) * z, z, z, if j < 2 { YELLOW } else if j < 4 { ORANGE } else { RED }) }
+    }
+    c.picture(art.view_of(), x - 13 * z / 2, y - 20 * z, z, side < 0, y, 0)
+}
+
 /// What he says. The bubble floats `up` dots above his feet, or beside him if that is 0 or if there is no room.
 /// `ceiling` is the top of the screen on this canvas.
 fn Canvas.bubble(mut c: Canvas, text: str, x: i64, y: i64, up: i64, z: i64, ceiling: i64, angry: bool) {

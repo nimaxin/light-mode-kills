@@ -31,6 +31,8 @@ struct App {
     /// When the window under him last moved, and when the mouse last moved beside him.
     rode: f64 = -9.0, eyed: f64 = -9.0
     meal: Meal
+    /// The hunters, and a small window for each of them.
+    mob: lmk.mob.Mob = lmk.mob.Mob {}, posse: Vec<lmk.glass.Glass>
 }
 
 /// Something red that he drinks. A second window covers it with the same picture without red, and
@@ -235,6 +237,25 @@ fn taste(name: str) -> str needs { std.sys.Clock } {
     if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { "Aah. A fine $name, ${t.date.year}." } else { "Aah. A fine $name." }
 }
 
+/// Shows every hunter in his own window, right behind Vlad.
+fn App.muster(mut a: App) needs { lmk.win.Win } {
+    let z = a.world.z.to_i64()
+    for i in 0..a.posse.len() {
+        if i >= a.mob.hunters.len() { a.posse[i].show(false); continue }
+        let c = lmk.paint.Canvas.new(lmk.paint.HUNTER_WIDE * z, lmk.paint.HUNTER_HIGH * z)
+        c.hunter(a.mob.hunters[i], z, a.now)
+        a.posse[i].put(c, a.mob.hunters[i].x.to_i64() - c.w / 2, a.mob.hunters[i].y.to_i64() + lmk.paint.HUNTER_BELOW * z - c.h)
+        if !a.posse[i].shown { a.posse[i].lift(a.glass.window) }
+        a.posse[i].show(true)
+    }
+}
+
+/// You click on a hunter, so he flies away.
+fn App.flick(mut a: App) {
+    let x = a.mouse.x.to_f64()
+    if a.mob.at(a.world, x, a.mouse.y.to_f64()) is .Some(i) { a.mob.flick(a.world, i, if x > a.mob.hunters[i].x { 1.0 } else { -1.0 }) }
+}
+
 fn App.held(a: App) -> bool { a.vlad.mode is .Held }
 
 /// Carries him while the button is down, and throws him when it goes up.
@@ -266,6 +287,7 @@ fn App.save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
     a.life.record = std.num.max(a.life.record, a.life.age)
     a.life.sunglasses = a.vlad.shades
     a.life.juggled = a.vlad.best
+    a.life.hunters = a.mob.best
     lmk.life.save(a.life)
 }
 
@@ -273,6 +295,7 @@ fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
     let age = if a.vlad.dead() { 0 } else { a.age() }
     let news: Vec<str> = [if a.vlad.dead() { "Dead. He comes back when it is dark." } else { "Alive for ${lmk.life.span(age)}" }, "Longest life: ${lmk.life.span(std.num.max(a.life.record, age))}"]
     if a.vlad.best > 2 { news.push("Best juggling: ${a.vlad.best} hits") }
+    if a.mob.best > 0 { news.push("Most vampire hunters beaten: ${a.mob.best}") }
     match lmk.menu.open(a.glass.window, news, a.vlad.shades, a.life.graves) {
         .Nothing => {}
         .Sunglasses => {
@@ -296,7 +319,9 @@ fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
         match msg.message {
             // The left button goes down, or down again quickly.
             0x201 | 0x203 => {
-                if a.touched() && a.vlad.mode is .Fall { a.poke(); let _ = lmk.win.Win.capture(a.glass.window) }
+                a.mob.touch()
+                if msg.window != a.glass.window { a.flick(); let _ = lmk.win.Win.capture(msg.window) }
+                else if a.touched() && a.vlad.mode is .Fall { a.poke(); let _ = lmk.win.Win.capture(a.glass.window) }
                 else if a.touched() && !a.vlad.dead() && !a.vlad.leaving {
                     a.throw_x = 0.0
                     a.throw_y = 0.0
@@ -308,7 +333,7 @@ fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
                 }
             }
             0x202 => { let _ = lmk.win.Win.uncapture(); a.drop() }
-            0x205 => { if !a.held() { a.menu() } }
+            0x205 => { if !a.held() && msg.window == a.glass.window { a.menu() } }
             HELLO => { if a.vlad.dead() { a.tell("I'm already here. But dead.") } else { a.tell("I'm already here!") } }
             // Windows asks him to close.
             0x10 | 0x12 => { if a.waiting { a.vlad.gone = true } else { a.vlad.leave(a.world) }; continue }
@@ -335,6 +360,8 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     lmk.menu.darken()
     let meal = Meal { glass: lmk.glass.Glass.new(screen_dc, "$TITLE (drink)") }
     meal.glass.haunt(true)
+    let posse: Vec<lmk.glass.Glass> = []
+    for _ in 0..lmk.mob.MOST { posse.push(lmk.glass.Glass.new(screen_dc, "$TITLE (hunter)")) }
 
     let mouse = lmk.win.Point {}
     let _ = lmk.win.Win.cursor(mut mouse)
@@ -342,7 +369,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     let known = lmk.life.load()
     let life = if known is .Some(l) { l.clone() } else { lmk.life.Life {} }
     let a = App {
-        glass, meal
+        glass, meal, posse
         canvas: lmk.paint.Canvas.new(1, 1)
         shown: lmk.desk.Drawn { canvas: lmk.paint.Canvas.new(1, 1), left: 0, top: 0 }
         before: lmk.desk.Drawn { canvas: lmk.paint.Canvas.new(1, 1), left: 0, top: 0 }
@@ -355,6 +382,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     a.vlad.age = a.life.age.to_f64()
     a.vlad.shades = a.life.sunglasses
     a.vlad.best = a.life.juggled
+    a.mob.best = a.life.hunters
     let input = lmk.win.LastInput {}
     let _ = lmk.win.Win.last_input(mut input)
     a.hands.tick = input.tick
@@ -388,6 +416,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
             if (try std.time.local(std.sys.Clock.wall())) is .Ok(t) { a.world.hour = t.time.hour.to_u64() }
             // The taskbar and other windows sometimes climb over him.
             a.glass.lift(0)
+            for g in a.posse { if g.shown { g.lift(a.glass.window) } }
             // Another program can take his window away. Then he must not stay behind unseen.
             if lmk.win.Win.exists(a.glass.window) == 0 { a.vlad.gone = true }
         }
@@ -397,9 +426,11 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         if !a.waiting {
             a.ride()
             let lived = !a.vlad.dead()
+            let torched = a.vlad.ablaze() || a.vlad.torch != 0.0
+            a.mob.step(mut a.vlad, a.world, dt)
             a.vlad.step(a.world, dt)
             if lived && a.vlad.dead() {
-                a.life.bury(lmk.life.Grave { killer: a.sun_name.clone(), lived: a.age(), day: today() })
+                a.life.bury(lmk.life.Grave { killer: if torched { lmk.mob.KILLER } else { a.sun_name.clone() }, lived: a.age(), day: today() })
                 a.save()
             }
             // One thing after the other, also if he had no time to talk before.
@@ -409,11 +440,12 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
                 a.plans.drop_front(1)
             }
             a.eat(dt)
+            a.muster()
             a.draw()
         }
         a.glass.show(!a.waiting)
         if a.now >= next_save { next_save = a.now + 60.0; a.save() }
-        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || a.now - a.rode < 0.5 || (a.meal.cup is .Some(_) && a.now >= a.meal.until) { 8 } else if a.now - a.eyed < 0.6 { 16 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
+        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || a.mob.hunters.len() > 0 || a.now - a.rode < 0.5 || (a.meal.cup is .Some(_) && a.now >= a.meal.until) { 8 } else if a.now - a.eyed < 0.6 { 16 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
         // Sleeps until something happens, but not longer than this.
         let _ = lmk.win.Win.wait(0, 0, ms, 0x04FF, 4)
     }

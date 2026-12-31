@@ -31,3 +31,7 @@ test "forgets the oldest graves" {
     assert l.graves.len() == 200
     assert l.graves[199].killer == "249"
 }
+
+test "a torch is not light mode" {
+    assert epitaph(Grave { killer: lmk.mob.KILLER, lived: 8, day: "" }) == "Killed by a vampire hunter. He lived 8 seconds."
+}

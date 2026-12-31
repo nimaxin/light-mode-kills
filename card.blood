@@ -100,7 +100,7 @@ fn stone(mut c: lmk.paint.Canvas, g: lmk.life.Grave) {
     // The name of the app is what people look for, so it is as big as possible.
     if lmk.font.width(g.killer) <= 58 { carve(mut c, g.killer, middle, y, 2, RED); y += 19 }
     else { for l in lmk.font.wrap(g.killer, 116) { carve(mut c, l, middle, y, 1, RED); y += 11 }; y += 1 }
-    if g.killer != lmk.life.WALLPAPER { carve(mut c, "in light mode.", middle, y, 1, CARVED) }
+    if g.lit() { carve(mut c, "in light mode.", middle, y, 1, CARVED) }
     carve(mut c, g.day, middle, 131, 1, 0xFF6A6E85)
 }
 

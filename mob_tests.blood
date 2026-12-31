@@ -1,0 +1,117 @@
+namespace lmk.mob
+
+fn wait(mut m: Mob, mut v: lmk.vlad.Vlad, w: lmk.vlad.World, secs: f64) { for _ in 0..(secs * 60.0).to_u64() { m.step(mut v, w, 1.0 / 60.0); v.step(w, 1.0 / 60.0) } }
+fn vlad() -> lmk.vlad.Vlad { lmk.vlad.Vlad.new(960.0, 1040.0, 7) }
+/// You click on him again and again, twice in a second.
+fn play(mut m: Mob, mut v: lmk.vlad.Vlad, w: lmk.vlad.World, secs: f64) { for _ in 0..(secs * 2.0).to_u64() { m.touch(); wait(mut m, mut v, w, 0.5) } }
+
+test "nobody comes when you only click on him a few times" {
+    let w = lmk.vlad.World {}
+    let m = Mob {}
+    let v = vlad()
+    m.touch()
+    m.touch()
+    m.touch()
+    wait(mut m, mut v, w, 5.0)
+    assert !m.on && m.hunters.len() == 0
+    // The same later on. The first clicks no longer count.
+    wait(mut m, mut v, w, 10.0)
+    m.touch()
+    m.touch()
+    wait(mut m, mut v, w, 5.0)
+    assert !m.on
+}
+
+test "hunters come when you keep playing and leave when you stop" {
+    let w = lmk.vlad.World {}
+    let m = Mob {}
+    let v = vlad()
+    play(mut m, mut v, w, 5.0)
+    assert m.on
+    assert m.hunters.len() == 1
+    assert v.speech() is .Some(_)
+    play(mut m, mut v, w, 3.0)
+    let far = std.f64.abs(m.hunters[0].x - v.x)
+    play(mut m, mut v, w, 1.0)
+    assert std.f64.abs(m.hunters[0].x - v.x) < far
+    wait(mut m, mut v, w, 25.0)
+    assert !m.on
+    assert m.hunters.len() == 0
+    assert !v.dead()
+    // They need a rest before they come back.
+    play(mut m, mut v, w, 5.0)
+    assert !m.on
+}
+
+test "they are gone as soon as you work" {
+    let w = lmk.vlad.World {}
+    let m = Mob {}
+    let v = vlad()
+    play(mut m, mut v, w, 6.0)
+    assert m.hunters.len() > 0
+    w.busy = true
+    wait(mut m, mut v, w, 0.02)
+    assert m.hunters.len() == 0
+    assert !m.on
+}
+
+test "you can flick them away, and they are counted" {
+    let w = lmk.vlad.World {}
+    let m = Mob {}
+    let v = vlad()
+    for _ in 0..60u64 {
+        play(mut m, mut v, w, 0.5)
+        assert m.hunters.len() <= MOST
+        if m.hunters.len() > 0 {
+            let x = m.hunters[0].x
+            if m.at(w, x + 5.0, w.floor - 20.0) is .Some(i) { m.flick(w, i, 0.4) }
+        }
+    }
+    assert m.beaten > 4
+    assert m.at(w, 960.0, 100.0) is .None
+    let beaten = m.beaten
+    wait(mut m, mut v, w, 15.0)
+    assert !m.on
+    assert m.best == beaten
+}
+
+test "you can throw him at them" {
+    let w = lmk.vlad.World {}
+    let m = Mob {}
+    let v = vlad()
+    play(mut m, mut v, w, 5.0)
+    m.hunters[0].x = 700.0
+    v.grab()
+    v.drag(w, 960.0, 1000.0)
+    v.drop(w, -900.0, -60.0)
+    wait(mut m, mut v, w, 1.0)
+    assert m.beaten == 1
+}
+
+test "their torches burn him, also with sunglasses, and he runs" {
+    let w = lmk.vlad.World {}
+    let m = Mob {}
+    let v = vlad()
+    v.shades = true
+    play(mut m, mut v, w, 5.0)
+    m.hunters[0].x = v.x - 60.0
+    let x = v.x
+    let ran = false
+    let least = v.hp
+    for _ in 0..90u64 { m.touch(); wait(mut m, mut v, w, 0.017); if v.mode is .Run { ran = true }; least = std.f64.min(least, v.hp) }
+    assert ran
+    assert v.x > x
+    assert least < 97.0 && !v.dead()
+    // Surrounded by fire he dies, and they are happy with that.
+    for _ in 0..3000u64 {
+        if v.dead() { continue }
+        m.touch()
+        for h in mut m.hunters { h.hit = false; h.x = v.x - 20.0 }
+        m.step(mut v, w, 1.0 / 60.0)
+        assert v.torch != 0.0
+        v.step(w, 1.0 / 60.0)
+    }
+    assert v.dead()
+    wait(mut m, mut v, w, 0.1)
+    assert !m.on
+}
