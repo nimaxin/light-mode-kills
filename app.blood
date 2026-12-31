@@ -203,23 +203,23 @@ fn App.dine(mut a: App, cup: lmk.red.Cup) {
     a.vlad.drink((x, y), if right { -1.0 } else { 1.0 }, deep)
 }
 
-/// Looks for red while you carry him, and takes care of his drink. When nobody works and nobody plays,
-/// he helps himself to a red icon on the taskbar.
+/// When nobody works and nobody plays, he helps himself to a red icon on the taskbar.
+fn App.crave(mut a: App) needs { lmk.win.Win } {
+    if a.now < a.meal.hungry || a.world.busy || a.world.away || a.mob.on || a.meal.cup is .Some(_) { return }
+    if !(a.vlad.mode is .Idle) || a.vlad.perch != 0 || a.vlad.now < a.vlad.dizzy || a.vlad.speech() is .Some(_) { return }
+    a.meal.hungry = a.now + 15.0
+    // A hidden taskbar has no icons.
+    if a.world.floor + 8.0 * a.world.z > a.screen.b { return }
+    if a.red(a.vlad.x, (a.world.floor + a.screen.b) / 2.0) is .Some(cup) { a.meal.hungry = a.now + 240.0; a.dine(cup) }
+}
+
+/// Looks for red while you carry him, and takes care of his drink.
 fn App.eat(mut a: App, dt: f64) needs { lmk.win.Win, std.sys.Clock } {
     let z = a.world.z
     if a.held() && a.now >= a.meal.next {
         a.meal.next = a.now + 0.35
         a.meal.smell = a.red(a.vlad.x, a.vlad.y - 12.0 * z)
         a.vlad.smell(a.meal.smell is .Some(_))
-    }
-    let idle = a.vlad.mode is .Idle && a.vlad.perch == 0 && a.vlad.now > a.vlad.dizzy && a.vlad.speech() is .None
-    if a.now >= a.meal.hungry && idle && !a.world.busy && !a.world.away && !a.mob.on && a.meal.cup is .None {
-        a.meal.hungry = a.now + 15.0
-        // A hidden taskbar has no icons.
-        if a.world.floor + 8.0 * z <= a.screen.b && a.red(a.vlad.x, (a.world.floor + a.screen.b) / 2.0) is .Some(cup) {
-            a.meal.hungry = a.now + 240.0
-            a.dine(cup)
-        }
     }
     if a.vlad.waits() {
         // Now that he is no longer in front of it he can see all of it.
@@ -472,6 +472,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
                 a.vlad.tell(text)
                 a.plans.drop_front(1)
             }
+            a.crave()
             a.eat(dt)
             a.muster()
             a.draw()
