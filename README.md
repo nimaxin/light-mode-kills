@@ -83,7 +83,7 @@ build.cmd
 build\light-mode-kills.exe
 ```
 
-`build.cmd test` runs the tests.
+`build.cmd test` runs the tests. The code is in [src](src).
 
 ---
 
