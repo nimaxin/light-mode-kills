@@ -1,7 +1,7 @@
 /// What is on the screen: the monitor he lives on, the windows, their light and their names.
 namespace lmk.desk
 
-/// The monitor he lives on. `z` is how many real dots each dot of his picture takes, so that he is
+/// The monitor he lives on. `z` is how many real dots each dot of a picture takes, so that he is
 /// as big on a sharp screen as on any other.
 @derive(Copy)
 pub struct Screen { id: u64, l: f64, t: f64, r: f64, b: f64, floor: f64, ceiling: f64, left: f64, right: f64, z: f64 }
