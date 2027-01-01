@@ -85,6 +85,10 @@ build\light-mode-kills.exe
 
 `build.cmd test` runs the tests. The code is in [src](src).
 
+## License
+
+[MIT](LICENSE). You can use, change and share the code. The `.exe` also contains parts of Blood, © 2026 Anomaly, under [its own licenses](https://github.com/anomalyco/blood/blob/v0.0.28/THIRD-PARTY-NOTICES.md).
+
 ---
 
 <sub>The app's own code drew every picture on this page. Only the desktop around him is made up.</sub>
