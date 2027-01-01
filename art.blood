@@ -2,340 +2,626 @@
 /// see-through. Change a letter here and he looks different.
 namespace lmk.art
 
-/// Standing and looking straight at you.
-pub const STAND: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssswwwsssswwwsssq..",
-    ".qsssswewsssswewssssq.",
-    ".qqdsswewsssswewssdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdssswsswsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+// Vlad comes first. He is put together from parts that are as wide on the left as on the right of his
+// middle, and his dots are half as wide as those of the other pictures. paint.blood knows how far
+// below the top of his head each part starts, and it draws the light line around him.
+
+/// His head without a face, his collar and his clothes.
+pub const BODY: [str; 39] = [
+    ".................2222222222.................",
+    "..............2233332222222222..............",
+    "............23333332222223333222............",
+    "...........2444444422222222233332...........",
+    "..........444443332222222221222333..........",
+    ".........44433221222122122122222233.........",
+    "........3321122221221221221222211222........",
+    "........3222211222121221212221122222........",
+    "......2222222ssss221122121SSSSs2222222......",
+    "......222222sSSSSS22211212ssssss222212......",
+    "......22222ssssssss221122ssssssss22212......",
+    ".s....2222ssssssssss2112ssssssssss2212....s.",
+    ".ss...222ssssssssssss11ssssssssssss212...sd.",
+    ".sBs..222ssssssssssssssssssssssssss212..sBd.",
+    ".sBBs.22ssssssssssssssssssssssssssss12.sBBd.",
+    "..sBBs22ssssssssssssssssssssssssssss12sBBd..",
+    ".8sBBd22ssssssssssssssssssssssssssss12dBBd7.",
+    ".8RsBBsSssssssssssssssssssssssssssssddBBdR7.",
+    "8RRssBsSssssssssssssssssssssssssssssddBsdRR7",
+    "8RXXssdsSsssssssssssssssssssssssssssddsdXXR7",
+    "8RXXRssdBBBBssssssssssssssssssssBBBBdsdRXXR7",
+    "8RXXXR.dsBBBssssssssssssssssssssBBBdd.RXXXR7",
+    "7RRXXXR.dsssssssssssssssssssssssssdd.RXXXRR7",
+    "77RXXXRR..dsssssssssssssssssssssdd..RRXXXR77",
+    "77RRXXXRR...dssssssssssssssddddd...RRXXXRR77",
+    "77RRRXXXRRxxxxxdddddddddDDDDDxxxxxRRXXXRRR77",
+    ".77RRRXXRRR..xxxxxwwYYFwwwxxxxx..RRRXXRRR77.",
+    ".777RRR.......Y.zYwYLXXFwwFz.F.......RRR777.",
+    "..777..........YYzwYXXRFwwzFF..........777..",
+    "...7.............ZwFXXRfzwZ.............7...",
+    ".................uZwFffwwZu.................",
+    "................uuzZwZZwZzuu................",
+    "................UuuzwzzwzuuV................",
+    "................UuuuzZZzuuuV................",
+    "...............uUuuuuYfuuuuVu...............",
+    "...............uUuuuuuuuFuuFu...............",
+    "...............uUuuuuYfuuFYVu...............",
+    "................uuuuuVVuuuuu................",
+    "....................uuuu....................",
 ]
 
-/// Standing and looking to the right.
-pub const LOOK: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssswwwsssswwwsssq..",
-    ".qsssswwesssswwessssq.",
-    ".qqdsswwesssswwessdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdssswsswsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// His cape.
+pub const CAPE: [str; 18] = [
+    "......666666666RyR......RXR666666666......",
+    "....6777777766RyR........RXR6667777666....",
+    "...6888666666RyR..........RXR6666666666...",
+    "...8756675666RyR..........RXR6675667565...",
+    "...875667566RyR............RXR675667565...",
+    "...876675666RyR............RXR667566755...",
+    "...876675666RyR............RXR667566755...",
+    "...87667566RyR..............RXR67566755...",
+    "...87667566RyR..............RXR67566755...",
+    "..875667566RyR..............RXR675667565..",
+    "..87566756RyR................RXR75667565..",
+    "..87566756Ryx................xXR75667565..",
+    "..87556755Ryx................xXR75567555..",
+    ".875567556Ryx................xXR675567555.",
+    ".87556755Ryx..................xXR75567555.",
+    ".87556755Ryx..................xXR75567555.",
+    "877556755Ryx..................xXR755675565",
+    "8...56...Ryx..................xXR...67...5",
 ]
 
-/// One step to the right.
-pub const STEP: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssswwwsssswwwsssq..",
-    ".qsssswwesssswwessssq.",
-    ".qqdsswwesssswwessdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdssswsswsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqkkkqqqqkkkqqqqq.",
-    ".....qkkkkq..qkkkq....",
-    "......qqqq....qqq.....",
+/// His cape when he runs or falls.
+pub const CAPE_FLY: [str; 18] = [
+    "............666666666RyR......RXR666666666............",
+    "..........6777777766RyR........RXR6667777666..........",
+    ".........6888666666RyR..........RXR6666666666.........",
+    ".........8766756666RyR..........RXR6667566755.........",
+    "........8756675666RyR............RXR6675667565........",
+    "........8756675666RyR............RXR6675667565........",
+    ".......87566675666RyR............RXR66756667565.......",
+    ".......8756667566RyR..............RXR6756667565.......",
+    "......87756675666RyR..............RXR66756675665......",
+    ".....877566675666RyR..............RXR667566675665.....",
+    "....876756667566RyR................RXR675666756665....",
+    "...8766756667566Ryx................xXR6756667566665...",
+    "8.87666755667556Ryx................xXR67556675566665.5",
+    "6676667556675566Ryx................xXR6675566755666666",
+    ".56666755667556Ryx..................xXR67556675566665.",
+    "...6667..667556Ryx..................xXR675566..5666...",
+    "....67....675..Ryx..................xXR..556....56....",
+    "...............Ryx..................xXR...............",
 ]
 
-/// Eyes shut: blinking and sleeping.
-pub const SHUT: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qksssssssssssskq...",
-    "..qssssssssssssssssq..",
-    ".qssssssssssssssssssq.",
-    ".qqdsskkksssskkkssdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdsssssmmsssssdqrCq",
-    "qCRrqdssssssssssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// His legs, and the inside of the cape behind them.
+pub const LEGS: [str; 13] = [
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxVVVVVVxxVVVVVVxxx",
+    "xxxVVVVVVxxVVVVVVxxx",
+    "xxxVVVVVVxxVVVVVVxxx",
+    "xxxVVuuVVxxVVuuVVxxx",
+    "xxxVVuuVVxxVVuuVVxxx",
+    "xxxVVuuVVxxVVuuVVxxx",
+    "xxxVVuuVVxxVVuuVVxxx",
+    "xxxVVuuVVxxVVuuVVxxx",
+    "xxKAAAKKKxxKKAAAKKxx",
+    ".KKaaaaKKxxKKaaaaKK.",
+    ".KKKKKKKKxxKKKKKKKK.",
+]
+
+/// One foot up. The other step is the mirror of this one.
+pub const LEGS_STEP: [str; 13] = [
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxxxxxxxxxxxxxxxxxx",
+    "xxxVVVVVVxxxVVVVVVxx",
+    "xxxVVVVVVxxxVVVVVVxx",
+    "xxxVVVVVVxxxVVVVVVxx",
+    "xxxVVuuVVxxxVVuuVVxx",
+    "xxxVVuuVVxxxVVuuVVxx",
+    "xxxVVuuVVxxxVVuuVVxx",
+    "xxxVVuuVVxxxKKAAAKKx",
+    "xxxVVuuVVxxxKKaaaaKK",
+    "xxKAAAKKKxxxKKKKKKKK",
+    ".KKaaaaKK...........",
+    ".KKKKKKKK...........",
+]
+
+/// The same, but he runs or kicks.
+pub const LEGS_RUN: [str; 13] = [
+    ".xxxxxxxxxxxxxxxxxxxxxx.",
+    ".xxxxxxxxxxxxxxxxxxxxxx.",
+    ".xxxVVVVVVxxxxxxVVVVVVx.",
+    ".xxxVVVVVVxxxxxxVVVVVVx.",
+    ".xxxVVVVVVxxxxxxVVVVVVx.",
+    ".xxxVVuuVVxxxxxxVVuuVVx.",
+    ".xxxVVuuVVxxxxxxKKAAAKK.",
+    ".xxxVVuuVVxxxxxxKKaaaaKK",
+    ".xxxVVuuVVxxxxxxKKKKKKKK",
+    ".xxxVVuuVVxxxxxxxxxxxxx.",
+    ".xxKAAAKKKxxxxxxxxxxxxx.",
+    "..KKaaaaKK..............",
+    "..KKKKKKKK..............",
+]
+
+/// One hand on the edge of the cape. The other one is its mirror.
+pub const HAND: [str; 5] = [
+    ".xxx..................",
+    "xSssx.................",
+    "xsssx.................",
+    "xdsdx.................",
+    ".xxx..................",
+]
+
+/// Both arms up.
+pub const ARMS: [str; 26] = [
+    "..s.s............................................s.s..",
+    "..s.s.s........................................s.s.s..",
+    "s.s.s.s........................................s.s.s.s",
+    "sDsDsDs........................................sDsDsDs",
+    "sDsDsDs........................................sDsDsDs",
+    "sssSsS.s......................................s.SsSsss",
+    "dssssSss......................................ssSssssd",
+    ".dsssss........................................sssssd.",
+    "..dsss..........................................sssd..",
+    "ZZZZZZZ........................................ZZZZZZZ",
+    "wwwwFww........................................wwFwwww",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuuV........................................UuuuuV.",
+    "..uUuuV........................................UuuuV..",
+    "..uUuuV........................................UuuuV..",
+    "..uUuuuV......................................UuuuuV..",
+    "...uUuuV......................................UuuuV...",
+    "...uUuuuV....................................UuuuuV...",
+    "....uUuuV....................................UuuuV....",
+    "....uUuuuV..................................UuuuuV....",
+    ".....uUuuuV................................UuuuuV.....",
+    "......uUuuuV..............................UuuuuV......",
+]
+
+/// Both arms up, holding on to something.
+pub const ARMS_GRIP: [str; 23] = [
+    "...ssss........................................ssss...",
+    "..dsSsSs......................................sSsSsd..",
+    ".dssssss......................................ssssssd.",
+    ".dsDdDdD......................................DdDdDsd.",
+    ".ddsssss......................................sssssdd.",
+    "..dssss........................................ssssd..",
+    "ZZZZZZZ........................................ZZZZZZZ",
+    "wwwwFww........................................wwFwwww",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuV..........................................UuuuV.",
+    ".uUuuuV........................................UuuuuV.",
+    "..uUuuV........................................UuuuV..",
+    "..uUuuV........................................UuuuV..",
+    "..uUuuuV......................................UuuuuV..",
+    "...uUuuV......................................UuuuV...",
+    "...uUuuuV....................................UuuuuV...",
+    "....uUuuV....................................UuuuV....",
+    "....uUuuuV..................................UuuuuV....",
+    ".....uUuuuV................................UuuuuV.....",
+    "......uUuuuV..............................UuuuuV......",
+]
+
+/// His umbrella, for places that stay bright, and the hand that holds it.
+pub const UMBRELLA: [str; 59] = [
+    "............................................YF........................",
+    "............................................Ff........................",
+    "......................................66666666666666..................",
+    "..................................6666666555555556666666..............",
+    "...............................6666666577775765575556666666...........",
+    "............................6666666665776657666557665566666666........",
+    "..........................66666666657766657766665766655666666666......",
+    ".........................6666666888888866576666657666665666666666.....",
+    "........................666668888888866665766666557666655666666666....",
+    "......................6666688888857666665776666665766666556666666666..",
+    "......................6667777766576666665766666665766666656666666666..",
+    ".....................666777666657766666657666666657666666656666666666.",
+    "....................66666666666576666666576666666576666666566666666666",
+    "....................66666666665776666665776666666657666666656666666666",
+    "...................666666666665766666665766666666657666666656666666666",
+    "...................666555566665755556665765555566657655556656665555666",
+    "...................665888856665788885665758888856657588885655658888566",
+    "...................658xxxx856578xxxx856578xxxxx856578xxxx856558xxxx856",
+    "...................58xxxxxx8557xxxxxx8557xxxxxxx8557xxxxxFf558xxxxxx85",
+    "...................8........857.......857........857.....Ff85........8",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    "........................................................ssss..........",
+    ".......................................................sSssss.........",
+    ".......................................................DdDdDs.........",
+    ".......................................................sSsssd.........",
+    "........................................................sssd..........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................Ff...........",
+    ".........................................................ff..ff.......",
+    ".........................................................Fff.Ff.......",
+    "..........................................................FFff........",
+]
+
+/// His book.
+pub const BOOK: [str; 14] = [
+    ".wwwwwwwwwwwww..wwwwwwwwwwwww.",
+    "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ",
+    "RyyyyyyyyyyyyyxxRRRRRRRRRRRRRx",
+    "RXXXXXXXXXXXXXxxRRRRRRRRRRRRRx",
+    "RXFFFFFFFFFFFXxxRFFFFFFFFFFFRx",
+    "RXFXXXXYXXXXFXxxRFRRRRYRRRRFRx",
+    "RXFXXXXYXXXXFXxxRFRRRRYRRRRFRx",
+    "RXFXXXYYYXXXFXxxRFRRRYYYRRRFRx",
+    "RXFXXYYYYYXXFXxxRFRRYYYYYRRFRx",
+    "RXFXXYwYYYXXFXxxRFRRYwYYYRRFRx",
+    "RXFXXXYYYXXXFXxxRFRRRYYYRRRFRx",
+    "RXFFFFFFFFFFFXxxRFFFFFFFFFFFRx",
+    "RXXXXXXXXXXXXXxxRRRRRRRRRRRRRx",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+]
+
+/// A hand on the left side of the book.
+pub const BOOK_HAND: [str; 6] = [
+    ".xxx..............................",
+    "xSsx..............................",
+    "xssx..............................",
+    "xSsx..............................",
+    "xssx..............................",
+    ".xxx..............................",
+]
+
+/// The cape pulled up in front of him.
+pub const HIDE: [str; 28] = [
+    "......xxxxxxx................xxxxxxx......",
+    "....XxSxSxSxSxyyyyyXXXXXXXXXxSxSxSxSxX....",
+    "...RRxsxsxsxdxRRRRRRRRRRRRRRxsxsxsxdxRR...",
+    "...555x5x5x5x5555555XR5555555x5x5x5x555...",
+    "...87756667566675666XR66756667566675665...",
+    "..876756667566675666XR667566675666756665..",
+    "..877566667566675666XR667566675666675665..",
+    "..877566667566675666XR667566675666675665..",
+    "..877566675666675666XR667566667566675665..",
+    "..877566675666675666XR667566667566675665..",
+    "..877566675666675666XR667566667566675665..",
+    "..877566675666675666XR667566667566675665..",
+    "..877566675666675666XR667566667566675665..",
+    ".8767566675666675666XR6675666675666756665.",
+    ".8775566755666755666XR6675566675566755665.",
+    ".8755666755667556666XR6667556675566675565.",
+    ".8755666755667556666XR6667556675566675565.",
+    ".8755666755667556666XR6667556675566675565.",
+    ".8755666755667556666XR6667556675566675565.",
+    ".8755666755667556666XR6667556675566675565.",
+    ".8755666755667556666XR6667556675566675565.",
+    "87755666755667556666XR66675566755666755665",
+    "87755667556667556666XR66675566675566755665",
+    "87755667556667556666XR66675566675566755665",
+    "87556667556667556666XR66675566675566675565",
+    "87556667556667556666XR66675566675566675565",
+    "87556667556667556666XR66675566675566675565",
+    "..5566...5666...6666XR6667...6675...6755..",
+]
+
+/// His left wing. He has wings only while he drinks in the air.
+pub const WING_UP: [str; 31] = [
+    "88......................................................................",
+    ".688....................................................................",
+    "..66888.................................................................",
+    "..67666888..............................................................",
+    "...666666688.w..........................................................",
+    "....6676666688..........................................................",
+    "....67666675558.........................................................",
+    "...666666756558.........................................................",
+    "...6666655665568........................................................",
+    "...66665666655668.......................................................",
+    "..666556666565668.......................................................",
+    "..6657666675665768......................................................",
+    ".655766667656656668.....................................................",
+    ".5..666676566756668.....................................................",
+    ".......7665676566768....................................................",
+    ".......6656766567668....................................................",
+    ".......66576665766668...................................................",
+    ".......665666656666768..................................................",
+    ".......656666756667668..................................................",
+    ".......656..76566766668.................................................",
+    ".......65...665676666768................................................",
+    ".......5.....66566667668................................................",
+    ".......5.....675666766668...............................................",
+    "..............6566766667................................................",
+    "..............6567666676................................................",
+    "...............576666766................................................",
+    "...............566667666................................................",
+    "..................6766667...............................................",
+    "....................66676...............................................",
+    "......................766...............................................",
+    "........................6...............................................",
+]
+
+/// The same wing, lower.
+pub const WING_DOWN: [str; 26] = [
+    "............w.............................................................",
+    "...........68.............................................................",
+    "..........68588...........................................................",
+    ".........88556688.........................................................",
+    ".......68665556668........................................................",
+    "......68665655676688......................................................",
+    ".....8866756557666668.....................................................",
+    "...68666756655666676688...................................................",
+    "..68666765657656676666688.................................................",
+    ".8866676656566567666676668................................................",
+    "8.66676656756657666676666.................................................",
+    ".....66657656656666766667.................................................",
+    ".....66576656756667666676.................................................",
+    ".....66566657665676666766.................................................",
+    "....6675666566657666676666................................................",
+    "....6656667566656666766667................................................",
+    "....6656676566756667666676................................................",
+    "....656..66567656676666766................................................",
+    "....65...6657666576666766.................................................",
+    "....5....665..6656666766..................................................",
+    "....5....656...7566676....................................................",
+    ".........656...656676.....................................................",
+    "..........5.....657.......................................................",
+    "..........5......5........................................................",
+    "..........5......5........................................................",
+    "..........5...............................................................",
+]
+
+/// Looking straight at you.
+pub const FACE: [str; 15] = [
+    "KKKK................KKKK",
+    "..KKKKK..........KKKKK..",
+    ".DDDDDKKK......KKKDDDDD.",
+    "DWWWiiiW........WiiiWWWD",
+    ".wwiwPiiW......WiwPiiww.",
+    ".wwiwPPiw......wiwPPiww.",
+    ".wwIPPPIw......wIPPPIww.",
+    ".wwIjPLIw......wIjPLIww.",
+    "..wwIjIw...S....wIjIww..",
+    "...wwww......d...wwww...",
+    "...dddd....dd....dddd...",
+    "......m..........m......",
+    ".......mmmmmmmmmm.......",
+    "........ww....wW........",
+    ".........wddddw.........",
+]
+
+/// Looking to the right.
+pub const FACE_SIDE: [str; 15] = [
+    "KKKK................KKKK",
+    "..KKKKK..........KKKKK..",
+    ".DDDDDKKK......KKKDDDDD.",
+    "DWWWWiii........WWWiiiWD",
+    ".wwwiwPii......WWwiwPii.",
+    ".wwwiwPPi......wwwiwPPi.",
+    ".wwwIPPPI......wwwIPPPI.",
+    ".wwwIjPLI......wwwIjPLI.",
+    "..wwwIjI....S...wwwIjI..",
+    "...wwww.......d..wwww...",
+    "...dddd.....dd...dddd...",
+    ".......m..........m.....",
+    "........mmmmmmmmmm......",
+    ".........ww....wW.......",
+    "..........wddddw........",
+]
+
+/// His eyelids, over an open eye. That is how he blinks.
+pub const LIDS: [str; 7] = [
+    "sddddddds......sddddddds",
+    "sdddddddd......dddddddds",
+    "sdddddddd......dddddddds",
+    "KKssssssK......KssssssKK",
+    "ssKKKKKKs......sKKKKKKss",
+    "sssddddss......ssddddsss",
+    "sssssssss......sssssssss",
 ]
 
 /// Back in the dark.
-pub const HAPPY: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qksssssssssssskq...",
-    "..qssssssssssssssssq..",
-    ".qssssskssssssksssssq.",
-    ".qqdssksksssskskssdqq.",
-    "qCqqssssmssssmssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdssswsswsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+pub const FACE_HAPPY: [str; 17] = [
+    "......KKKK..........KKKK......",
+    "...KKKK..KKK......KKK..KKKK...",
+    "..............................",
+    "..............................",
+    "......KKKK..........KKKK......",
+    ".....KKKKKK........KKKKKK.....",
+    "....KK....KK......KK....KK....",
+    "....K......K......K......K....",
+    "..............................",
+    "..............S...............",
+    ".BBBBB..........d.......BBBBB.",
+    "BBBBBB..d.....dd.....d..BBBBBB",
+    ".BBBB...mmmmmmmmmmmmmm...BBBB.",
+    ".........mwwwmmmmwwwm.........",
+    "..........MwMppppMwM..........",
+    "...........MppppppM...........",
+    "............mmmmmm............",
 ]
 
-/// Arms up.
-pub const PANIC: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    ".qq.qkkkkkhhkkkkkq.qq.",
-    "qssqkkkkhhhhhhkkkkqssq",
-    "qssqkkkkkkkkkkkkkkqssq",
-    "qvvqkksssskksssskkqvvq",
-    "qvvqkswwwsssswwwskqvvq",
-    "qvvvsswwwsssswwwssvvvq",
-    ".qvvsswewsssswewssvvq.",
-    ".qvvsswwwsssswwwssvvq.",
-    "qCqqssssswmmwsssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdsssmppmsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// Asleep.
+pub const FACE_SLEEP: [str; 14] = [
+    "..KKKKK..........KKKKK..",
+    "KKK...KKK......KKK...KKK",
+    "........................",
+    "sddddddds......sddddddds",
+    "sdddddddd......dddddddds",
+    "sdddddddd......dddddddds",
+    "KKssssssK......KssssssKK",
+    "ssKKKKKKs......sKKKKKKss",
+    "sssddddss..S...ssddddsss",
+    "sssssssss....d.sssssssss",
+    "...........dd...........",
+    "........................",
+    ".........mmmmmm.........",
+    ".............w..........",
 ]
 
-/// Arms up, running.
-pub const PANIC_STEP: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    ".qq.qkkkkkhhkkkkkq.qq.",
-    "qssqkkkkhhhhhhkkkkqssq",
-    "qssqkkkkkkkkkkkkkkqssq",
-    "qvvqkksssskksssskkqvvq",
-    "qvvqkswwwsssswwwskqvvq",
-    "qvvvsswwwsssswwwssvvvq",
-    ".qvvsswewsssswewssvvq.",
-    ".qvvsswwwsssswwwssvvq.",
-    "qCqqssssswmmwsssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdsssmppmsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqkkkqqqqkkkqqqqq.",
-    ".....qkkkkq..qkkkq....",
-    "......qqqq....qqq.....",
-]
-
-/// Behind his cape.
-pub const HIDE: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssssssssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssswewsssswewsssq..",
-    ".qsssswewsssswewssssq.",
-    "qcCCCCCCCCCCCCCCCCCCcq",
-    "qcCCCCCCCCrrCCCCCCCCcq",
-    "qccCCCCCCCrrCCCCCCCccq",
-    "qccCCCCCCCrrCCCCCCCccq",
-    "qccCCCCCCCrrCCCCCCCccq",
-    "qccCCCCCCCrrCCCCCCCccq",
-    "qcccCCCCCCrrCCCCCCcccq",
-    "qcccCCCCCCrrCCCCCCcccq",
-    "qcccCCCCCCrrCCCCCCcccq",
-    "qccccCCCCCrrCCCCCccccq",
-    "qccccCCCCCrrCCCCCccccq",
-    "qcccccCCCCrrCCCCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// In the light.
+pub const FACE_PANIC: [str; 18] = [
+    "......KKK........KKK......",
+    "...KKKKK..........KKKKK...",
+    ".KKKdddd..........ddddKKK.",
+    "KK..WWWW..........WWWW..KK",
+    "..wwwwwww........wwwwwww..",
+    ".wwwwwwwww......wwwwwwwww.",
+    ".wwwwiwwww......wwwwiwwww.",
+    ".wwwiPiwww......wwwiPiwww.",
+    ".wwwIPIwww......wwwIPIwww.",
+    ".wwwwIwwww......wwwwIwwww.",
+    "..wwwwwww........wwwwwww..",
+    "...wwwww..........wwwww...",
+    "...DDDDD....dd....DDDDD...",
+    "..........mmmmmm..........",
+    "........mwwmmmmwwm........",
+    "........mmwmmmmwmm........",
+    "........mmMMMMMMmm........",
+    ".........mmppppmm.........",
 ]
 
 /// After you shook him.
-pub const DIZZY: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssskskssssksksssq..",
-    ".qssssskssssssksssssq.",
-    ".qqdssksksssskskssdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdsssmssmmssssdqrCq",
-    "qCRrqdsssmmssmssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+pub const FACE_DIZZY: [str; 17] = [
+    "......KKK........KKK......",
+    "...KKKKK..........KKKKK...",
+    ".KKK..................KKK.",
+    "KK......................KK",
+    "...KKKKK..........KKKKK...",
+    "..KwwwwwK........KwwwwwK..",
+    ".KwwKKKwwK......KwwKKKwwK.",
+    ".KwKwwwKwK......KwKwwwKwK.",
+    ".KwKwKwKwK......KwKwKwKwK.",
+    ".KwKwKKwwK......KwKwKKwwK.",
+    ".KwwKwwwK...S...KwwKwwwK..",
+    "..KwwKKK......d..KwwKKK...",
+    "............dd............",
+    "..........................",
+    "........mm...mm...m.......",
+    ".......m..m.m..m.m........",
+    "...........m....m.........",
 ]
 
-/// Hanging on the mouse by his hands and his teeth.
-pub const HOLD: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    ".qq.qkkkkkhhkkkkkq.qq.",
-    "qssqkkkkhhhhhhkkkkqssq",
-    "qssqkkkkkkkkkkkkkkqssq",
-    "qvvqkksssskksssskkqvvq",
-    "qvvqksssssssssssskqvvq",
-    "qvvvssssssssssssssvvvq",
-    ".qvvssskssssssksssvvq.",
-    ".qvvssksksssskskssvvq.",
-    "qCqqssssswmmwsssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdsssmppmsssdqrRCq",
-    "qcCRrrddddddddddrrRCcq",
-    ".qcCRrrwwbbbbwwrrRCcq.",
-    ".qccCRrwwwbbwwwrRCccq.",
-    "..qcCRvvwwwwwwvvRCcq..",
-    "..qccCRvvwwwwvvRCccq..",
-    ".qcccCRvvvvvvvvRCcccq.",
-    ".qccccCRvvvvvvRCccccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// Hanging on the mouse by his teeth.
+pub const FACE_BITE: [str; 15] = [
+    "KKKK................KKKK",
+    "..KKKKK..........KKKKK..",
+    "......KKK......KKK......",
+    ".DDDD..............DDDD.",
+    "KKK..................KKK",
+    "..KKK..............KKK..",
+    "....KKKK........KKKK....",
+    "..KKK..............KKK..",
+    "KKK........S.........KKK",
+    ".dddd........d.....dddd.",
+    "...........dd...........",
+    "......mmmmmmmmmmmm......",
+    ".....mwwwwwwwwwwwwm.....",
+    ".....mzwzZzZZzZzwzm.....",
+    "......mwmmmmmmmmwm......",
 ]
 
-/// Reading while you work.
-pub const READ: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssssssssssssssssq..",
-    ".qsssswwwsssswwwssssq.",
-    ".qqdsseewsssseewssdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdssswsswsssdqrRCq",
-    "qcCRrmmmmmmmmmmmmrRCcq",
-    ".qcCsmrrrrRRrrrrmsCcq.",
-    ".qccsmrwwrRRrwwrmsccq.",
-    "..qcCmrrrrRRrrrrmCcq..",
-    "..qccmrwwrRRrwwrmccq..",
-    ".qcccmrrrrRRrrrrmcccq.",
-    ".qcccmmmmmmmmmmmmcccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// Reading the left page.
+pub const FACE_READ: [str; 14] = [
+    "..KKKKK..........KKKKK..",
+    "KKK...KKK......KKK...KKK",
+    "........................",
+    ".ddddddd........ddddddd.",
+    ".dddddddd......dddddddd.",
+    ".dddddddd......dddddddd.",
+    "KKKKKKKKK......KKKKKKKKK",
+    ".wIPPPIww......IPPPIwww.",
+    "..wIPIww...S....IPIwww..",
+    "...wIww......d...Iwww...",
+    "...dddd....dd....dddd...",
+    "................m.......",
+    "........mmmmmmmm........",
+    ".........w....w.........",
 ]
 
-/// Reading on.
-pub const READ_ON: [str; 24] = [
-    ".......qqqqqqqq.......",
-    ".....qqkkkkkkkkqq.....",
-    "....qkkkkkhhkkkkkq....",
-    "...qkkkkhhhhhhkkkkq...",
-    "...qkkkkkkkkkkkkkkq...",
-    "...qkksssskksssskkq...",
-    "...qkskkksssskkkskq...",
-    "..qssssssssssssssssq..",
-    ".qsssswwwsssswwwssssq.",
-    ".qqdssweessssweessdqq.",
-    "qCqqssssssssssssssqqCq",
-    "qCrqdssssmmmmssssdqrCq",
-    "qCRrqdssswsswsssdqrRCq",
-    "qcCRrmmmmmmmmmmmmrRCcq",
-    ".qcCsmrrrrRRrrrrmsCcq.",
-    ".qccsmrwwrRRrwwrmsccq.",
-    "..qcCmrrrrRRrrrrmCcq..",
-    "..qccmrwwrRRrwwrmccq..",
-    ".qcccmrrrrRRrrrrmcccq.",
-    ".qcccmmmmmmmmmmmmcccq.",
-    "qcccccCRvvvvvvRCcccccq",
-    ".qqqqqqkkkqqkkkqqqqqq.",
-    "......qkkkqqkkkq......",
-    ".......qqq..qqq.......",
+/// Reading the right page.
+pub const FACE_READ_ON: [str; 14] = [
+    "..KKKKK..........KKKKK..",
+    "KKK...KKK......KKK...KKK",
+    "........................",
+    ".ddddddd........ddddddd.",
+    ".dddddddd......dddddddd.",
+    ".dddddddd......dddddddd.",
+    "KKKKKKKKK......KKKKKKKKK",
+    ".wwwIPPPI......wwIPPPIw.",
+    "..wwwIPI...S....wwIPIw..",
+    "...wwwI......d...wwIw...",
+    "...dddd....dd....dddd...",
+    "................m.......",
+    "........mmmmmmmm........",
+    ".........w....w.........",
+]
+
+/// Looking over the cape in front of him.
+pub const FACE_PEEK: [str; 13] = [
+    "......KKK........KKK......",
+    "...KKKKK..........KKKKK...",
+    ".KKK..................KKK.",
+    "KK......................KK",
+    "..DDDDD............DDDDD..",
+    ".DWWWiiiW........WiiiWWWD.",
+    "..wwiwPiiW......WiwPiiww..",
+    "..wwiwPPiw......wiwPPiww..",
+    "..wwIPPPIw......wIPPPIww..",
+    "..wwIjPLIw......wIjPLIww..",
+    "...wwIjIw........wIjIww...",
+    "....wwww..........wwww....",
+    "....dddd..........dddd....",
+]
+
+/// Sunglasses, on top of his face.
+pub const SHADES: [str; 8] = [
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "....KKAAAKKKKKKKKKKKKAAAKKKKKK....",
+    "....KKAAKKKKKaK....KKAAKKKKKaK....",
+    "....KKAKKKKKaaK....KKAKKKKKaaK....",
+    ".....KKKKKKaaK......KKKKKKaaK.....",
+    ".....KKKKKKKKK......KKKKKKKKK.....",
+    "......KKKKKKK........KKKKKKK......",
+    "........KKKK..........KKKK........",
+]
+
+/// A star, for when he is dizzy.
+pub const STAR: [str; 7] = [
+    "...F...",
+    "..FYF..",
+    "FFYYYFF",
+    ".FYYYf.",
+    "..FFf..",
+    ".Ff.ff.",
+    ".f...f.",
 ]
 
 /// He likes it when you stroke him.
@@ -373,46 +659,6 @@ pub const BAT_DOWN: [str; 10] = [
     ".qcCcqcCcqkkqcCcqcCcq.",
     ".qcqq.qcq.qq.qcq.qqcq.",
     "..q....q......q....q..",
-]
-
-/// His umbrella, for places that stay bright.
-pub const UMBRELLA: [str; 10] = [
-    "........qqqqqqqqqq........",
-    ".....qqqqkkkkkkkkqqqq.....",
-    "...qqqkkkkkkkkkkkkkkqqq...",
-    "..qqkkhhhhkkkkkkkkkkkkqq..",
-    ".qqkkhhhhhkkkkkkkkkkkkkqq.",
-    "qqkkkhhkkkkkvkkkkkvkkkkkqq",
-    "qkkkkkvkkkkkvkkkkkvkkkkkvq",
-    "qkkkkkvkkkkkvkkkkkvkkkkkvq",
-    "qkkqqkvkkqqkvkkqqkvkkqqkvq",
-    "qqqqqqqqqqqqqqqqqqqqqqqqqq",
-]
-
-/// His left wing. He has them only while he drinks in the air.
-pub const WING_UP: [str; 9] = [
-    "qq......",
-    "qCqq....",
-    "qCCCqq..",
-    "qCcCCCqq",
-    ".qCcCCCC",
-    ".qCCcCCC",
-    "..qqCcCC",
-    "....qqCC",
-    "......qq",
-]
-
-/// The same wing, lower.
-pub const WING_DOWN: [str; 9] = [
-    "......qq",
-    "...qqqCC",
-    ".qqCCCCC",
-    "qCCCcCCC",
-    "qCCcCCCC",
-    "qCcCCqqC",
-    "qCqqCq.q",
-    ".q..q...",
-    "........",
 ]
 
 /// What is left of him.
@@ -498,53 +744,55 @@ pub const HUNTER_STEP: [str; 20] = [
     ".qqq...qqq...",
 ]
 
-/// Sunglasses, drawn on top of his face.
-pub const SHADES: [str; 24] = [
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "....kkkkkkkkkkkkkk....",
-    ".....kwkkk..kwkkk.....",
-    ".....kkkkk..kkkkk.....",
-    "......kkk....kkk......",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-    "......................",
-]
-
 /// The colour of a letter as 0xAARRGGBB, or 0 for see-through.
 pub fn colour(letter: u8) -> u32 {
     match letter {
+        75 => 0xFF130B26 // K: dark lines, shoes
+        49 => 0xFF1A1132 // 1: hair, from dark to light
+        50 => 0xFF2A1E4B // 2
+        51 => 0xFF44346F // 3
+        52 => 0xFF7867B4 // 4
+        53 => 0xFF1F1239 // 5: cape, from dark to light
+        54 => 0xFF36205F // 6
+        55 => 0xFF50318A // 7
+        56 => 0xFF7A55C0 // 8
+        68 => 0xFF8F78B8 // D: skin, from dark to light
+        100 => 0xFFB8A2DA // d
+        115 => 0xFFDDCFF1 // s
+        83 => 0xFFF4ECFF // S
+        66 => 0xFFE3AFD2 // B: ears inside, cheeks
+        120 => 0xFF5B0A22 // x: red cloth, from dark to light
+        82 => 0xFF950F2E // R
+        88 => 0xFFCF1A3B // X
+        121 => 0xFFF64C62 // y
+        122 => 0xFFA496C8 // z: shirt in the shade, from dark to light
+        90 => 0xFFD8CEEE // Z
+        87 => 0xFFC5B8E2 // W: eyes in the shade
+        86 => 0xFF120B22 // V: suit, from dark to light
+        117 => 0xFF231839 // u
+        85 => 0xFF3B2B5D // U
+        102 => 0xFF8C5B17 // f: gold, from dark to light
+        70 => 0xFFDD9F30 // F
+        89 => 0xFFFFE694 // Y
+        97 => 0xFF2A2046 // a: shine on his shoes and glasses
+        65 => 0xFF7F70B5 // A
+        105 => 0xFF7E0A24 // i: eyes, from dark to light
+        73 => 0xFFD01230 // I
+        106 => 0xFFFF5058 // j
+        80 => 0xFF26040F // P: the middle of his eyes
+        109 => 0xFF5A0B21 // m: mouth
+        77 => 0xFFA81B3C // M
+        112 => 0xFFF0889F // p: tongue
+        76 => 0xFFFFB3BC // L: light on a jewel and in his eyes
         107 => 0xFF231A3D // k: hair, shoes
-        104 => 0xFF4B3B7A // h: shine in the hair
-        115 => 0xFFDCCDF0 // s: skin
-        100 => 0xFFB49FD4 // d: skin in the shade
         119 => 0xFFFFFFFF // w: eyes, teeth, shirt
         101 => 0xFFE5173F // e: eyes
         99 => 0xFF3A2560 // c: cape, dark side
         67 => 0xFF57388C // C: cape
         114 => 0xFFE5173F // r: cape, inside
-        82 => 0xFFA30F30 // R: cape, inside in the shade
-        118 => 0xFF1A1330 // v: trousers
         98 => 0xFFFF4D6D // b: bow tie
         103 => 0xFF8B8FA3 // g: stone and ash
         71 => 0xFF5D6178 // G: stone in the shade
-        109 => 0xFF7A1230 // m: mouth
-        112 => 0xFFF7A8C0 // p: tongue
         113 => 0xFFF7F2FF // q: the light line around him
         116 => 0xFFF2C49B // t: skin of a hunter
         84 => 0xFFD39A6E // T: the same in the shade

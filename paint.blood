@@ -12,7 +12,7 @@ const ORANGE: u32 = 0xFFFF8A1F
 const YELLOW: u32 = 0xFFFFD84A
 const GREY: u32 = 0xFFA79CC6
 
-/// The window he is drawn in, in dots of his picture. A speech bubble needs a larger one.
+/// The window he is drawn in, in dots of the larger pictures. A speech bubble needs a larger one.
 pub const WIDE: i64 = 60
 pub const HIGH: i64 = 56
 pub const TALK_WIDE: i64 = 150
@@ -44,7 +44,7 @@ pub fn Canvas.rect(mut c: Canvas, x: i64, y: i64, w: i64, h: i64, colour: u32) {
 /// His skin and clothes after too much light. `toast` goes from 0 to 100. His eyes stay white.
 fn toasted(letter: u8, toast: u32) -> u32 {
     let colour = lmk.art.colour(letter)
-    if toast == 0 || letter == 113 || letter == 119 || letter == 101 { return colour }
+    if toast == 0 || letter is 113 | 119 | 87 | 105 | 73 | 106 | 80 { return colour }
     let keep = 100 - toast * 7 / 10
     0xFF000000 | ((((colour >> 16) & 255) * keep + 38 * (100 - keep)) / 100 << 16) | ((((colour >> 8) & 255) * keep + 26 * (100 - keep)) / 100 << 8) | (((colour & 255) * keep + 30 * (100 - keep)) / 100)
 }
@@ -112,54 +112,196 @@ pub fn Canvas.touched(c: Canvas, l: i64, t: i64, r: i64, b: i64) -> bool {
 /// How large letters are next to a picture whose dots are `z` wide.
 pub fn letters(z: i64) -> i64 { std.num.max((z + 1) / 2, 1) }
 
-/// Which picture shows him right now, and whether it is mirrored.
-fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> (Vec<str>, bool) {
-    let ms = (v.now * 1000.0).to_i64()
-    let back = v.dir < 0.0
-    if v.now < v.dizzy && v.mode is .Idle | .Walk | .Held { return (lmk.art.DIZZY.to_vec(), false) }
-    match v.mode {
-        .Walk => if ms / 200 % 2 == 0 { (lmk.art.STEP.to_vec(), back) } else { (lmk.art.LOOK.to_vec(), back) }
-        .Run => if ms / 90 % 2 == 0 { (lmk.art.PANIC_STEP.to_vec(), back) } else { (lmk.art.PANIC.to_vec(), back) }
-        .Held if v.thirsty => (lmk.art.HOLD.to_vec(), false)
-        .Held => if ms / 160 % 2 == 0 { (lmk.art.PANIC_STEP.to_vec(), back) } else { (lmk.art.PANIC.to_vec(), back) }
-        // A small hop is fun, and so is a good drink.
-        .Fall => if v.hits == 1 || v.now - v.glad < 1.4 { (lmk.art.HAPPY.to_vec(), false) } else { (lmk.art.PANIC.to_vec(), back) }
-        .Hide => (lmk.art.HIDE.to_vec(), false)
-        .Read => if ms / 1300 % 2 == 0 { (lmk.art.READ.to_vec(), false) } else { (lmk.art.READ_ON.to_vec(), false) }
-        .Sleep => (lmk.art.SHUT.to_vec(), false)
-        .Hunt => if v.now < v.until { (lmk.art.LOOK.to_vec(), back) } else if ms / 90 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
-        .Bite => (lmk.art.HOLD.to_vec(), false)
-        .Drink if v.y >= w.floor && v.x != v.to_x => if ms / 130 % 2 == 0 { (lmk.art.STEP.to_vec(), back) } else { (lmk.art.LOOK.to_vec(), back) }
-        .Drink => if v.gulp > 0.0 && ms % 1900 < 700 { (lmk.art.HAPPY.to_vec(), false) } else { (lmk.art.LOOK.to_vec(), back) }
-        .Bat => if ms / 110 % 2 == 0 { (lmk.art.BAT_UP.to_vec(), false) } else { (lmk.art.BAT_DOWN.to_vec(), false) }
-        .Ash => (lmk.art.ASH.to_vec(), false)
-        .Grave => (lmk.art.GRAVE.to_vec(), false)
-        .Idle => {
-            if ms % 3400 < 140 { (lmk.art.SHUT.to_vec(), false) }
-            else if v.now - v.glad < 1.4 { (lmk.art.HAPPY.to_vec(), false) }
-            else if std.f64.abs(w.mouse_x - v.x) > 14.0 * w.z { (lmk.art.LOOK.to_vec(), w.mouse_x < v.x) }
-            else { (lmk.art.STAND.to_vec(), false) }
+/// One picture of Vlad: a colour for each of his dots, and 0 where you see through. His dots are half
+/// as wide as those of the other pictures.
+pub struct Figure { dots: Vec<u32> }
+
+/// How many dots a figure has on each side, and which row is right under his shoes.
+const SIDE: i64 = 80
+const FEET: i64 = 76
+/// Where the rows of his parts start: the top of his head.
+const HEAD: i64 = 28
+
+pub fn Figure.new() -> Figure { Figure { dots: std.Vec.filled<u32>((SIDE * SIDE).to_u64(), 0) } }
+
+/// Puts a part from art.blood on top, `row` dots lower than the top of his head.
+pub fn Figure.add(mut f: Figure, art: [str], row: i64, flip: bool, toast: u32) {
+    for i in 0..art.len() {
+        let line = art[i]
+        let n = line.len()
+        let at = (HEAD + row + i.to_i64()) * SIDE + SIDE / 2 - n.to_i64() / 2
+        for k in 0..n {
+            let letter = line.byte(if flip { n - 1 - k } else { k })
+            if letter != 46 { f.dots[(at + k.to_i64()).to_u64()] = toasted(letter, toast) }
         }
     }
 }
 
-/// Little flames on his head, shoulders and hands.
-fn Canvas.flames(mut c: Canvas, art: [str], x: i64, y: i64, z: i64, flip: bool, now: f64, heat: f64) {
-    let across = art[0].len()
-    for i in 1..across - 1 {
-        for row in 0..art.len() {
-            let dot = art[row].byte(if flip { across - 1 - i } else { i })
-            // Skip what is see-through and the light line around him.
-            if dot == 46 || dot == 113 { continue }
+/// The light line around him. You need it to see him on something dark.
+fn Figure.outline(mut f: Figure) {
+    let line: Vec<u64> = []
+    let n = SIDE.to_u64()
+    for i in n..n * (n - 1) {
+        if f.dots[i] == 0 && (f.dots[i - 1] != 0 || f.dots[i + 1] != 0 || f.dots[i - n] != 0 || f.dots[i + n] != 0) { line.push(i) }
+    }
+    for i in line { f.dots[i] = PAPER }
+}
+
+/// Flames that come out of his head, his shoulders and his hands.
+fn Figure.flames(f: Figure, now: f64, heat: f64) -> Figure {
+    let fire = Figure.new()
+    for i in 0..SIDE {
+        for row in 0..FEET {
+            if f.dots[(row * SIDE + i).to_u64()] == 0 { continue }
             let k = i.to_f64()
-            let wave = 0.62 + 0.34 * std.f64.sin(now * 13.0 + k * 0.95) + 0.3 * std.f64.sin(now * 21.0 - k * 1.6)
-            let tall = std.f64.round(std.f64.clamp(wave, 0.12, 1.1) * (3.0 + heat * 8.0)).to_i64()
-            for j in 0..tall {
-                let colour = if j * 5 < tall * 2 { YELLOW } else if j * 4 < tall * 3 { ORANGE } else { RED }
-                c.rect(x + i.to_i64() * z, y + (row.to_i64() - 1 - j) * z, z, z, colour)
+            // Two waves that run against each other, with a flicker for each dot on top.
+            let wave = 0.5 + 0.3 * std.f64.sin(now * 11.0 + k * 0.52) + 0.26 * std.f64.sin(now * 17.0 - k * 0.83) + 0.14 * std.f64.sin(now * 29.0 + k * 2.3)
+            let tall = std.f64.round(std.f64.clamp(wave, 0.1, 1.1) * (6.0 + heat * 16.0)).to_i64()
+            for j in 0..std.num.min(tall, row) + 2 {
+                let colour = if j * 20 < tall * 5 { 0xFFFFF3B8 } else if j * 20 < tall * 10 { YELLOW } else if j * 20 < tall * 15 { ORANGE } else { RED }
+                fire.dots[((row + 1 - j) * SIDE + i).to_u64()] = colour
             }
             break
         }
+    }
+    fire
+}
+
+/// Half of one colour and half of the other.
+fn blend(a: u32, b: u32) -> u32 { ((a >> 1) & 0x7F7F7F7F) + ((b >> 1) & 0x7F7F7F7F) + (a & b & 0x01010101) }
+
+/// Draws four of his dots as one square. If its side is an odd number, the dots share the line in the middle.
+fn Canvas.four(mut c: Canvas, x: i64, y: i64, z: i64, d: (u32, u32, u32, u32)) {
+    let h = z / 2
+    let far = z - h
+    for p in [(0i64, 0i64, d.0), (far, 0, d.1), (0, far, d.2), (far, far, d.3)] { if p.2 != 0 { c.rect(x + p.0, y + p.1, h, h, p.2) } }
+    if far == h { return }
+    let up = blend(d.0, d.1)
+    let down = blend(d.2, d.3)
+    c.rect(x + h, y, 1, h, up)
+    c.rect(x + h, y + far, 1, h, down)
+    c.rect(x, y + h, h, 1, blend(d.0, d.2))
+    c.rect(x + far, y + h, h, 1, blend(d.1, d.3))
+    c.rect(x + h, y + h, 1, 1, blend(up, down))
+}
+
+/// Draws a figure whose feet are at (x, y), turned by some quarters around the middle of his body.
+/// Nothing goes below `ground`.
+pub fn Canvas.figure(mut c: Canvas, f: Figure, x: i64, y: i64, z: i64, quarters: i64, ground: i64) {
+    let half = SIDE / 2
+    for row in 0..half {
+        for i in 0..half {
+            let at = ((row * SIDE + i) * 2).to_u64()
+            let n = SIDE.to_u64()
+            let d = (f.dots[at], f.dots[at + 1], f.dots[at + n], f.dots[at + n + 1])
+            if (d.0 | d.1 | d.2 | d.3) == 0 { continue }
+            let dx = i - half / 2
+            let dy = row - FEET / 2 + MIDDLE
+            for _ in 0..quarters {
+                let was = dx
+                dx = -1 - dy
+                dy = was
+                d = (d.2, d.0, d.3, d.1)
+            }
+            let top = y + (dy - MIDDLE) * z
+            if top < ground { c.four(x + dx * z, top, z, d) }
+        }
+    }
+}
+/// How high the middle of his body is above his feet, in dots of the other pictures.
+const MIDDLE: i64 = 11
+
+enum Face { Ahead, Side, Blink, Happy, Sleep, Panic, Dizzy, Bite, Read, ReadOn, Peek }
+enum Legs { Stand, Step, Run }
+enum Arms { Down, Up, Grip, Book, Hide }
+
+/// How he looks right now. `back` mirrors his face, and `other` lifts the other foot.
+struct Pose { face: Face, legs: Legs = Legs.Stand, arms: Arms = Arms.Down, back: bool = false, other: bool = false }
+
+fn walking(ms: i64, back: bool) -> Pose {
+    let step = ms / 170 % 4
+    Pose { face: .Side, legs: if step % 2 == 0 { .Step } else { .Stand }, back, other: step == 2 }
+}
+
+fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> Pose {
+    let ms = (v.now * 1000.0).to_i64()
+    let back = v.dir < 0.0
+    if v.now < v.dizzy && v.mode is .Idle | .Walk | .Held { return Pose { face: .Dizzy } }
+    match v.mode {
+        .Walk => walking(ms, back)
+        .Run => Pose { face: .Panic, legs: .Run, arms: .Up, back, other: ms / 90 % 2 == 0 }
+        .Held if v.thirsty => Pose { face: .Happy, legs: .Run, arms: .Up, other: ms / 160 % 2 == 0 }
+        .Held => Pose { face: .Panic, legs: .Run, arms: .Up, back, other: ms / 160 % 2 == 0 }
+        // A small hop is fun, and so is a good drink.
+        .Fall => if v.hits == 1 || v.now - v.glad < 1.4 { Pose { face: .Happy, arms: .Up } } else { Pose { face: .Panic, legs: .Run, arms: .Up, back } }
+        .Hide => Pose { face: .Peek, arms: .Hide }
+        .Read => Pose { face: if ms / 1300 % 2 == 0 { .Read } else { .ReadOn }, arms: .Book }
+        .Sleep => Pose { face: .Sleep }
+        .Bite => Pose { face: .Bite, legs: .Run, arms: .Grip, other: ms / 220 % 2 == 0 }
+        .Drink if v.y >= w.floor && v.x != v.to_x => walking(ms, back)
+        .Drink => Pose { face: if v.gulp > 0.0 && ms % 1900 < 700 { .Happy } else { .Side }, back }
+        _ => {
+            if ms % 3400 < 140 { Pose { face: .Blink } }
+            else if v.now - v.glad < 1.4 { Pose { face: .Happy } }
+            else if std.f64.abs(w.mouse_x - v.x) > 14.0 * w.z { Pose { face: .Side, back: w.mouse_x < v.x } }
+            else { Pose { face: .Ahead } }
+        }
+    }
+}
+
+/// Puts Vlad together from his parts, without the light line. `wings` says whether his wings are up, and
+/// `umbrella` whether he holds it in the hand on the left.
+fn dressed(p: Pose, shades: bool, wings: Option<bool>, umbrella: Option<bool>, toast: u32) -> Figure {
+    let f = Figure.new()
+    if wings is .Some(up) { for flip in [false, true] { if up { f.add(lmk.art.WING_UP, 5, flip, toast) } else { f.add(lmk.art.WING_DOWN, 17, flip, toast) } } }
+    match p.legs {
+        .Stand => f.add(lmk.art.LEGS, 35, false, toast)
+        .Step => f.add(lmk.art.LEGS_STEP, 35, p.other, toast)
+        .Run => f.add(lmk.art.LEGS_RUN, 35, p.other, toast)
+    }
+    // With one foot up, the rest of him goes up a little too.
+    let up: i64 = if p.legs is .Step { -1 } else { 0 }
+    if p.arms is .Up | .Grip { f.add(lmk.art.CAPE_FLY, 29, false, toast) } else { f.add(lmk.art.CAPE, 29 + up, false, toast) }
+    f.add(lmk.art.BODY, 2 + up, false, toast)
+    match p.face {
+        .Ahead => f.add(lmk.art.FACE, 12, false, toast)
+        .Side => f.add(lmk.art.FACE_SIDE, 12 + up, p.back, toast)
+        .Blink => { f.add(lmk.art.FACE, 12, false, toast); f.add(lmk.art.LIDS, 15, false, toast) }
+        .Happy => f.add(lmk.art.FACE_HAPPY, 11, false, toast)
+        .Sleep => f.add(lmk.art.FACE_SLEEP, 12, false, toast)
+        .Panic => f.add(lmk.art.FACE_PANIC, 10, p.back, toast)
+        .Dizzy => f.add(lmk.art.FACE_DIZZY, 10, false, toast)
+        .Bite => f.add(lmk.art.FACE_BITE, 12, false, toast)
+        .Read => f.add(lmk.art.FACE_READ, 12, false, toast)
+        .ReadOn => f.add(lmk.art.FACE_READ_ON, 12, false, toast)
+        .Peek => f.add(lmk.art.FACE_PEEK, 10, false, toast)
+    }
+    if shades { f.add(lmk.art.SHADES, 15 + up, p.back, 0) }
+    match p.arms {
+        .Up if umbrella is .None => f.add(lmk.art.ARMS, 5, false, toast)
+        .Grip => f.add(lmk.art.ARMS_GRIP, 8, false, toast)
+        .Hide => f.add(lmk.art.HIDE, 19, false, toast)
+        _ => {
+            let book = p.arms is .Book
+            if book { f.add(lmk.art.BOOK, 26, false, toast) }
+            for right in [false, true] {
+                // This hand has to hold the umbrella.
+                if umbrella is .Some(left) { if left != right { continue } }
+                if book { f.add(lmk.art.BOOK_HAND, 32, right, toast) } else { f.add(lmk.art.HAND, 34 + up, right, toast) }
+            }
+        }
+    }
+    if umbrella is .Some(left) { f.add(lmk.art.UMBRELLA, -19 + up, left, toast) }
+    f
+}
+
+/// Stars go around his head. Half of them are behind it.
+fn Canvas.stars(mut c: Canvas, x: i64, y: i64, z: i64, now: f64, front: bool) {
+    let s = letters(z)
+    for i in 0..5 {
+        let at = now * 4.0 + i.to_f64() * 1.2566
+        if (std.f64.sin(at) >= 0.0) != front { continue }
+        c.picture(lmk.art.STAR, x + (std.f64.cos(at) * 13.0 * z.to_f64()).to_i64() - 7 * s / 2, y - 23 * z + (std.f64.sin(at) * 3.5 * z.to_f64()).to_i64() - 7 * s / 2, s, false, c.h, 0)
     }
 }
 
@@ -172,7 +314,7 @@ fn Canvas.bit(mut c: Canvas, b: lmk.vlad.Bit, x: i64, y: i64, z: i64) {
     }
 }
 
-/// How far his straw reaches to the side, in dots of his picture, and how much lower it ends.
+/// How far his straw reaches to the side, in the same dots, and how much lower it ends.
 pub const STRAW: i64 = 19
 pub const STRAW_DOWN: i64 = 4
 /// A straw for something much lower or higher bends after this many dots.
@@ -184,8 +326,9 @@ fn Canvas.straw(mut c: Canvas, x: i64, y: i64, z: i64, side: i64, deep: i64, now
     let down = if deep == 0 { STRAW_DOWN } else { 0 }
     let turn: i64 = if deep < 0 { -1 } else { 1 }
     let flow = (now * 16.0).to_i64()
-    for i in 2..across { c.rect(x + side * i * z, y + (i * down / STRAW - 1) * z, z, 3 * z, PAPER) }
-    if deep != 0 { for i in 0..deep * turn + 1 { c.rect(x + (side * BEND - 1) * z, y + turn * (i - 1) * z, 3 * z, z, PAPER) } }
+    let e = letters(z) / 2
+    for i in 2..across { c.rect(x + side * i * z, y + i * down / STRAW * z - e, z, z + 2 * e, PAPER) }
+    if deep != 0 { c.rect(x + side * BEND * z - e, std.num.min(y, y + (deep - turn) * z) - e, z + 2 * e, deep * turn * z + 2 * e, PAPER) }
     // The drink goes up to his mouth.
     for i in 2..across { if (i + flow) % 5 < 3 { c.rect(x + side * i * z, y + i * down / STRAW * z, z, z, RED) } }
     for i in 0..deep * turn { if (BEND + i + flow) % 5 < 3 { c.rect(x + side * BEND * z, y + turn * i * z, z, z, RED) } }
@@ -257,53 +400,42 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     let tumbles = v.mode is .Fall && (v.hits > 0 || v.spin != 0.0)
     if tumbles { c.rect(x - 17 * z, y - 28 * z, 34 * z, 34 * z, 0x01000000) }
     for b in v.bits { c.bit(b, std.f64.round(b.x).to_i64() - left, std.f64.round(b.y).to_i64() - top, z) }
-    let (art, flip) = pose(v, w)
-    let wide = art[0].len().to_i64() * z
-    let high = art.len().to_i64() * z
     let hot = v.heat > lmk.vlad.HOT && !v.dead()
-    let shake = if hot { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
-    let l = x - wide / 2 + shake
-    // The light line under his shoes covers the edge he stands on.
     let bat = v.mode is .Bat || (v.mode is .Hunt && v.now >= v.until)
-    let ground = if bat { y } else { y + z }
-    // A gravestone grows out of the ground. When he reads he sits down behind it, so you see more of
-    // your screen.
     let grown = std.f64.clamp((v.now - v.since) / 0.5, 0.0, 1.0)
-    let hidden = if v.mode is .Grave { ((1.0 - grown) * high.to_f64()).to_i64() / z * z } else if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 }
-    let t = ground - high + hidden
-    let floats = bat || v.mode is .Fall | .Held | .Bite || (v.mode is .Drink && v.y < w.floor)
-    if !floats { c.rect(l + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
-    if hot { c.flames(art, l, t, z, flip, v.now, v.heat) }
-    let toast = if v.dead() { 0u32 } else { std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32() }
-    let quarters = (std.f64.floor(v.turns).to_i64() % 4 + 4) % 4
-    let shades = v.shades && !(bat || v.mode is .Hide | .Ash | .Grave)
     let dry = v.umbrella && !(bat || hot || v.mode is .Hide | .Bite | .Ash | .Grave)
-    if dry {
-        // He holds it in the hand on the side he looks to.
-        let side = if v.dir < 0.0 { 0 - z } else { z }
-        c.picture(lmk.art.UMBRELLA, x + 4 * side - 13 * z, t - 9 * z, z, v.dir < 0.0, ground, 0)
-        c.rect(x + 10 * side, t, z, 16 * z, 0xFFA79CC6)
-    }
-    if v.mode is .Drink && floats && !dry {
-        let wing = if (v.now * 9.0).to_i64() % 2 == 0 { lmk.art.WING_UP.to_vec() } else { lmk.art.WING_DOWN.to_vec() }
-        c.picture(wing, x - 17 * z, t + 7 * z, z, false, ground, toast)
-        c.picture(wing, x + 9 * z, t + 7 * z, z, true, ground, toast)
-    }
-    if quarters != 0 && v.mode is .Fall | .Bite {
-        c.turned(art, x + shake, y - 11 * z, z, quarters, toast)
-        if shades { c.turned(lmk.art.SHADES, x + shake, y - 11 * z, z, quarters, 0) }
+    if bat || v.dead() {
+        let ms = (v.now * 1000.0).to_i64()
+        let beat: i64 = if v.mode is .Hunt { 90 } else { 110 }
+        let art: Vec<str> = if v.mode is .Ash { lmk.art.ASH.to_vec() } else if v.mode is .Grave { lmk.art.GRAVE.to_vec() } else if ms / beat % 2 == 0 { lmk.art.BAT_UP.to_vec() } else { lmk.art.BAT_DOWN.to_vec() }
+        let wide = art[0].len().to_i64() * z
+        let high = art.len().to_i64() * z
+        // The light line under a picture covers the edge it stands on.
+        let ground = if bat { y } else { y + z }
+        // A gravestone grows out of the ground.
+        let hidden = if v.mode is .Grave { ((1.0 - grown) * high.to_f64()).to_i64() / z * z } else { 0 }
+        if !bat { c.rect(x - wide / 2 + 2 * z, ground - z, wide - 4 * z, z + 2, faded(0xFF0A0519, 90)) }
+        c.picture(art, x - wide / 2, ground - high + hidden, z, false, ground, 0)
     } else {
-        c.picture(art, l, t, z, flip, ground, toast)
-        if shades { c.picture(lmk.art.SHADES, l, t, z, flip, ground, 0) }
+        let shake = if hot { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
+        // When he reads he sits down behind the edge, so you see more of your screen.
+        let feet = y + if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 }
+        let floats = v.mode is .Fall | .Held | .Bite || (v.mode is .Drink && v.y < w.floor)
+        // In the air you see the light line under his shoes too.
+        let ground = if floats { y + 2 * z } else { y }
+        if !floats { c.rect(x - 9 * z, y, 18 * z, z, faded(0xFF0A0519, 90)) }
+        let wings: Option<bool> = if v.mode is .Drink && floats && !dry { .Some((v.now * 9.0).to_i64() % 2 == 0) } else { .None }
+        let umbrella: Option<bool> = if dry { .Some(v.dir < 0.0) } else { .None }
+        let toast = std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32()
+        let him = dressed(pose(v, w), v.shades && !(v.mode is .Hide), wings, umbrella, toast)
+        if hot { c.figure(him.flames(v.now, v.heat), x + shake, feet, z, 0, ground) }
+        him.outline()
+        let quarters = if v.mode is .Fall | .Bite { (std.f64.floor(v.turns).to_i64() % 4 + 4) % 4 } else { 0 }
+        if v.now < v.dizzy { c.stars(x, y, z, v.now, false) }
+        c.figure(him, x + shake, feet, z, quarters, if quarters == 0 { ground } else { c.h })
+        if v.now < v.dizzy { c.stars(x, y, z, v.now, true) }
     }
     if v.mode is .Drink && v.gulp > 0.0 { c.straw(x, y - 12 * z, z, if v.dir < 0.0 { -1 } else { 1 }, v.deep, v.now) }
-    if v.now < v.dizzy && !v.dead() {
-        // Stars go around his head.
-        for i in 0..4 {
-            let at = v.now * 5.0 + i.to_f64() * 1.57
-            c.rect(x + (std.f64.cos(at) * 13.0).to_i64() * z, y - 25 * z + (std.f64.sin(at) * 3.0).to_i64() * z, 2 * z, 2 * z, YELLOW)
-        }
-    }
     if v.hp < 99.0 && !v.dead() {
         // His health is under his feet, where the flames don't hide it.
         let bar = y + 3 * z

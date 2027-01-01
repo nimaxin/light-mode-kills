@@ -48,3 +48,91 @@ test "his straw bends down to the taskbar and up to the top of the screen" {
         assert mouth + (deep - turn) * 3 >= 0 && mouth + (deep - turn) * 3 + 3 <= c.h
     }
 }
+
+fn neat(art: [str]) {
+    for line in art {
+        assert line.len() == art[0].len()
+        for i in 0..line.len() { assert line.byte(i) == 46 || lmk.art.colour(line.byte(i)) != 0 }
+    }
+}
+
+test "every row of a picture is as wide as the others, and every letter has a colour" {
+    let him: Vec<Vec<str>> = [
+        lmk.art.BODY.to_vec(), lmk.art.CAPE.to_vec(), lmk.art.CAPE_FLY.to_vec(), lmk.art.LEGS.to_vec(), lmk.art.LEGS_STEP.to_vec(), lmk.art.LEGS_RUN.to_vec(),
+        lmk.art.HAND.to_vec(), lmk.art.ARMS.to_vec(), lmk.art.ARMS_GRIP.to_vec(), lmk.art.UMBRELLA.to_vec(), lmk.art.BOOK.to_vec(), lmk.art.BOOK_HAND.to_vec(),
+        lmk.art.HIDE.to_vec(), lmk.art.WING_UP.to_vec(), lmk.art.WING_DOWN.to_vec(), lmk.art.FACE.to_vec(), lmk.art.FACE_SIDE.to_vec(), lmk.art.LIDS.to_vec(),
+        lmk.art.FACE_HAPPY.to_vec(), lmk.art.FACE_SLEEP.to_vec(), lmk.art.FACE_PANIC.to_vec(), lmk.art.FACE_DIZZY.to_vec(), lmk.art.FACE_BITE.to_vec(),
+        lmk.art.FACE_READ.to_vec(), lmk.art.FACE_READ_ON.to_vec(), lmk.art.FACE_PEEK.to_vec(), lmk.art.SHADES.to_vec()
+    ]
+    let others: Vec<Vec<str>> = [
+        lmk.art.STAR.to_vec(), lmk.art.HEART.to_vec(), lmk.art.BAT_UP.to_vec(), lmk.art.BAT_DOWN.to_vec(), lmk.art.ASH.to_vec(), lmk.art.GRAVE.to_vec(),
+        lmk.art.HUNTER.to_vec(), lmk.art.HUNTER_STEP.to_vec()
+    ]
+    for art in him { neat(art) }
+    for art in others { neat(art) }
+    // His parts have a middle, so that they fit on each other.
+    for art in him { assert art[0].len() % 2 == 0 }
+}
+
+/// The first and the last row with something you can see.
+fn rows(c: Canvas) -> (i64, i64) {
+    let top: i64 = -1
+    let last: i64 = -1
+    for y in 0..c.h { if c.touched(0, y, c.w, y + 1) { if top < 0 { top = y }; last = y } }
+    (top, last)
+}
+
+test "he has the same size on every screen, and he stands on his feet" {
+    for z in 2..8i64 {
+        let w = lmk.vlad.World { z: z.to_f64() }
+        let v = lmk.vlad.Vlad.new(500.0, 500.0, 7)
+        v.now = 1.0
+        let c = Canvas.new(WIDE * z, HIGH * z)
+        let feet = c.h - BELOW * z
+        c.vlad(v, w, 500 - c.w / 2, 500 - feet, .None)
+        let (top, _) = rows(c)
+        // He is 24 dots high with the light line on his hair, which is half a dot.
+        assert top >= feet - 24 * z && top <= feet - 23 * z
+        assert c.touched(c.w / 2 - 4 * z, feet - 1, c.w / 2 - 2 * z, feet)
+        // Below his feet there is only a shadow, until he is in the air.
+        for i in (feet * c.w).to_u64()..c.dots.len() { assert c.dots[i] >> 24 < 100 }
+        v.mode = .Held
+        c.vlad(v, w, 500 - c.w / 2, 500 - feet, .None)
+        let under: u64 = 0
+        for i in (feet * c.w).to_u64()..c.dots.len() { if c.dots[i] >> 24 > 100 { under += 1 } }
+        assert under > 0
+    }
+}
+
+test "he keeps all of his dots when he tumbles" {
+    for z in [3i64, 4] {
+        let f = Figure.new()
+        f.add(lmk.art.BODY, 2, false, 0)
+        f.add(lmk.art.ARMS, 5, false, 0)
+        let counts: Vec<u64> = []
+        for q in 0..4i64 {
+            let c = Canvas.new(WIDE * z, WIDE * z)
+            c.figure(f, c.w / 2, c.h / 2 + 11 * z, z, q, c.h)
+            let n: u64 = 0
+            for d in c.dots { if d != 0 { n += 1 } }
+            counts.push(n)
+        }
+        assert counts[0] > 500
+        for n in counts { assert n == counts[0] }
+    }
+}
+
+test "the hand with the umbrella lets go of his cape" {
+    let down = Pose { face: .Ahead }
+    let both = dressed(down, false, .None, .None, 0)
+    // The middle of his left and of his right hand.
+    let middle = (HEAD + 36) * SIDE + SIDE / 2
+    let l = (middle - 9).to_u64()
+    let r = (middle + 8).to_u64()
+    let skin = lmk.art.colour(115)
+    assert both.dots[l] == skin && both.dots[r] == skin
+    let left = dressed(down, false, .None, .Some(true), 0)
+    assert left.dots[l] != skin && left.dots[r] == skin
+    let right = dressed(down, false, .None, .Some(false), 0)
+    assert right.dots[l] == skin && right.dots[r] != skin
+}
