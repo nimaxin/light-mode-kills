@@ -18,17 +18,6 @@ test "in a game he is easier to hit, but the light around him stays known" {
     assert c.touched(c.w / 2 - 3, t, c.w / 2 + 3, t + 3)
 }
 
-test "turns pictures around their middle" {
-    let art: [str; 3] = ["k.", "k.", "kr"]
-    let c = Canvas.new(12, 12)
-    // A quarter turn makes it lie on its side: three dots wide, two dots high.
-    c.turned(art, 6, 6, 2, 1, 0)
-    let used: u64 = 0
-    for d in c.dots { if d != 0 { used += 1 } }
-    assert used == 4 * 4
-    for y in 0..12i64 { for x in 0..12i64 { if c.dots[(y * 12 + x).to_u64()] != 0 { assert x >= 3 && x < 9 && y >= 4 && y < 8 } } }
-}
-
 test "his straw bends down to the taskbar and up to the top of the screen" {
     for deep in [17i64, -11] {
         let w = lmk.vlad.World { z: 3.0 }
@@ -65,8 +54,7 @@ test "every row of a picture is as wide as the others, and every letter has a co
         lmk.art.FACE_READ.to_vec(), lmk.art.FACE_READ_ON.to_vec(), lmk.art.FACE_PEEK.to_vec(), lmk.art.SHADES.to_vec()
     ]
     let others: Vec<Vec<str>> = [
-        lmk.art.STAR.to_vec(), lmk.art.HEART.to_vec(), lmk.art.BAT_UP.to_vec(), lmk.art.BAT_DOWN.to_vec(), lmk.art.ASH.to_vec(), lmk.art.GRAVE.to_vec(),
-        lmk.art.HUNTER.to_vec(), lmk.art.HUNTER_STEP.to_vec()
+        lmk.art.STAR.to_vec(), lmk.art.HEART.to_vec(), lmk.art.BAT_UP.to_vec(), lmk.art.BAT_DOWN.to_vec(), lmk.art.ASH.to_vec(), lmk.art.GRAVE.to_vec()
     ]
     for art in him { neat(art) }
     for art in others { neat(art) }

@@ -10,8 +10,6 @@ pub struct Life {
     age: u64 = 0, record: u64 = 0
     /// The most hits in the air before he touched the ground.
     juggled: u64 = 0
-    /// The most vampire hunters you beat in one go.
-    hunters: u64 = 0
     sunglasses: bool = false, graves: Vec<Grave> = []
 }
 
@@ -36,8 +34,8 @@ fn some(n: u64, what: str) -> str { if n == 1 { "1 $what" } else { "$n ${what}s"
 /// The killer when no window was in the way.
 pub const WALLPAPER: str = "your wallpaper"
 
-/// Whether light mode is to blame. A wallpaper has none, and neither has a torch.
-pub fn Grave.lit(g: Grave) -> bool { g.killer != WALLPAPER && g.killer != lmk.mob.KILLER }
+/// Whether light mode is to blame. A wallpaper has none.
+pub fn Grave.lit(g: Grave) -> bool { g.killer != WALLPAPER }
 
 pub fn epitaph(g: Grave) -> str { "Killed by ${g.killer}${if g.lit() { " in light mode" } else { "" }}. He lived ${span(g.lived)}." }
 

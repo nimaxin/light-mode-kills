@@ -22,6 +22,8 @@ test "remembers him, and survives a file with missing or strange parts" {
     assert l.age == 0
     if (try std.json.decode<Life>(std.json.encode_pretty(l))) is .Ok(got) { assert got == l } else { assert false }
     if (try std.json.decode<Life>("{\"record\": 9}")) is .Ok(got) { assert got.record == 9; assert got.graves.len() == 0 } else { assert false }
+    // Older versions counted vampire hunters.
+    if (try std.json.decode<Life>("{\"record\": 9, \"hunters\": 3}")) is .Ok(got) { assert got.record == 9 } else { assert false }
     assert (try std.json.decode<Life>("not json")).is_err()
 }
 
@@ -30,8 +32,4 @@ test "forgets the oldest graves" {
     for i in 0..250u64 { l.bury(Grave { killer: "$i", lived: i, day: "" }) }
     assert l.graves.len() == 200
     assert l.graves[199].killer == "249"
-}
-
-test "a torch is not light mode" {
-    assert epitaph(Grave { killer: lmk.mob.KILLER, lived: 8, day: "" }) == "Killed by a vampire hunter. He lived 8 seconds."
 }

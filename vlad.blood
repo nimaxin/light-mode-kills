@@ -67,8 +67,6 @@ pub struct Vlad {
     hits: u64 = 0, best: u64 = 0
     /// The mouse that strokes him, or the hand that shakes him.
     rub: lmk.hands.Swing = lmk.hands.Swing {}
-    /// Someone holds a torch at him, so he runs to the left (-1) or to the right (1). Until `fire` he burns.
-    torch: f64 = 0.0, fire: f64 = -99.0
     /// Until when his head spins.
     dizzy: f64 = -99.0
     /// You threw him too hard, and now it is his turn.
@@ -102,8 +100,7 @@ pub const HOT: f64 = 0.2
 const FINE: f64 = 0.16
 const COOL: f64 = 0.08
 
-const BURN: [str; 7] = ["TOO BRIGHT!", "MY SKIN!", "Who uses light mode?!", "IT BURNS!", "Dark mode! Please!", "Close it! CLOSE IT!", "Aaaaah!"]
-const FIRE: [str; 4] = ["FIRE! FIRE!", "MY CAPE!", "HELP ME, HUMAN!", "HOT! HOT! HOT!"]
+const BURN: [str; 9] = ["TOO BRIGHT!", "MY SKIN!", "Who uses light mode?!", "IT BURNS!", "Dark mode! Please!", "Close it! CLOSE IT!", "Aaaaah!", "MY CAPE!", "HELP ME, HUMAN!"]
 const CALM: [str; 4] = ["Ahh, darkness.", "Much better.", "Thank you, human.", "I smell toast. Is it me?"]
 const BORED: [str; 7] = ["Got any blood?", "Only 500 more years.", "No garlic today, please.", "I used to have a castle.", "Nice taskbar. I'll take it.", "I'm thirsty. Carry me to something red.", "Wiggle your mouse at me. I dare you."]
 const NIGHT: [str; 3] = ["My favourite time.", "Still awake? Me too.", "What a lovely night."]
@@ -137,16 +134,12 @@ fn Vlad.say(mut v: Vlad, lines: [str], gap: f64) {
     if lines[n] == v.text { n = (n + 1) % lines.len() }
     v.tell(lines[n])
 }
-fn Vlad.scream(mut v: Vlad, gap: f64) { if v.ablaze() { v.say(FIRE, gap) } else { v.say(BURN, gap) } }
 pub fn Vlad.tell(mut v: Vlad, text: str) { v.text = text.clone(); v.said = v.now }
 
 /// What he is saying right now.
 pub fn Vlad.speech(v: Vlad) -> Option<str> {
     if v.text != "" && v.now - v.said < 1.4 + v.text.len().to_f64() * 0.05 { .Some(v.text.clone()) } else { .None }
 }
-
-/// A torch set him on fire.
-pub fn Vlad.ablaze(v: Vlad) -> bool { v.now < v.fire }
 
 /// Whether he moves enough to need every frame.
 pub fn Vlad.lively(v: Vlad) -> bool { v.bits.len() > 0 || v.heat > HOT || v.now < v.dizzy || v.mode is .Run | .Bat | .Fall | .Held | .Hunt | .Bite | .Drink | .Ash }
@@ -256,17 +249,13 @@ pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
     if light > FINE { v.sunny = v.now }
     if v.umbrella && v.now - v.sunny > 8.0 && v.mode is .Idle | .Walk { v.umbrella = false; v.tell("No sun. Good.") }
     if v.shades || v.umbrella { light = 0.0 }
-    // Sunglasses don't help against fire.
-    if v.torch != 0.0 { v.fire = v.now + 0.9 }
-    if v.ablaze() { light = 1.0 }
     v.heat += (light - v.heat) * std.f64.min(1.0, dt * 8.0)
     if v.heat > HOT {
         v.burned = v.now
-        // Fire is worse than light. In the air he burns slowly, so that you can play with him over a
-        // light window.
-        v.hp -= (v.heat - 0.1) * dt * if v.ablaze() { 25.0 } else if v.mode is .Fall { 5.0 } else { 15.0 }
+        // In the air he burns slowly, so that you can play with him over a light window.
+        v.hp -= (v.heat - 0.1) * dt * if v.mode is .Fall { 5.0 } else { 15.0 }
         if v.hp <= 0.0 { v.die(w); return }
-        if v.mode is .Held { v.say(HELD, 2.4) } else { v.scream(2.0) }
+        if v.mode is .Held { v.say(HELD, 2.4) } else { v.say(BURN, 2.0) }
         if v.rng.unit() < dt * 34.0 * v.heat { v.puff(w, 1, true) }
     } else if v.heat < FINE { v.hp = std.f64.min(100.0, v.hp + 4.0 * dt) }
     // Once he runs, he doesn't stop at the first shadow.
@@ -298,8 +287,7 @@ fn Vlad.stand(mut v: Vlad, w: World) -> bool {
 }
 
 fn Vlad.panic(mut v: Vlad, w: World, dt: f64) {
-    if !(v.mode is .Run) { v.turn(.Run, 0.0); v.scream(0.0) }
-    if v.torch != 0.0 { v.dir = v.torch; v.until = v.now + 0.6 }
+    if !(v.mode is .Run) { v.turn(.Run, 0.0); v.say(BURN, 0.0) }
     if v.now >= v.until {
         v.until = v.now + 0.25
         if v.way(w) is .Some(d) { v.dir = d }
@@ -435,7 +423,6 @@ fn Vlad.flap(mut v: Vlad, w: World, dt: f64) {
 fn Vlad.die(mut v: Vlad, w: World) {
     v.hp = 0.0
     v.heat = 0.0
-    v.fire = -99.0
     v.umbrella = false
     v.text = ""
     v.puff(w, 34, true)

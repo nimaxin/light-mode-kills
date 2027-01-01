@@ -696,54 +696,6 @@ pub const GRAVE: [str; 19] = [
     "..qqqqqqqqqqqqqqqqqq..",
 ]
 
-/// A vampire hunter, standing. He holds his torch in the hand on the right.
-pub const HUNTER: [str; 20] = [
-    "....qqqqq....",
-    "...qkkkkkq...",
-    "...qkkkkkq...",
-    "...qrrrrrq...",
-    ".qqkkkkkkkqq.",
-    "qkkkkkkkkkkkq",
-    ".qqtttttttqq.",
-    "..qttkttktq..",
-    "..qttttttTq..",
-    "..qooooooOq..",
-    "..qoOOOOOoq..",
-    ".qnooOOOoonq.",
-    "qnnnooooonnnq",
-    "qnnnnnnnnnttq",
-    "qnnnnnnnnnttq",
-    ".qnnNNNNnnqq.",
-    ".qnnnNNnnnq..",
-    ".qnnnqqnnnq..",
-    ".qkkkqqkkkq..",
-    "..qqq..qqq...",
-]
-
-/// The same hunter in the middle of a step.
-pub const HUNTER_STEP: [str; 20] = [
-    "....qqqqq....",
-    "...qkkkkkq...",
-    "...qkkkkkq...",
-    "...qrrrrrq...",
-    ".qqkkkkkkkqq.",
-    "qkkkkkkkkkkkq",
-    ".qqtttttttqq.",
-    "..qttkttktq..",
-    "..qttttttTq..",
-    "..qooooooOq..",
-    "..qoOOOOOoq..",
-    ".qnooOOOoonq.",
-    "qnnnooooonnnq",
-    "qnnnnnnnnnttq",
-    "qnnnnnnnnnttq",
-    ".qnnNNNNnnqq.",
-    ".qnnnnNnnnq..",
-    "qnnnqqqnnnq..",
-    "qkkkq.qkkkq..",
-    ".qqq...qqq...",
-]
-
 /// The colour of a letter as 0xAARRGGBB, or 0 for see-through.
 pub fn colour(letter: u8) -> u32 {
     match letter {
@@ -789,17 +741,10 @@ pub fn colour(letter: u8) -> u32 {
         101 => 0xFFE5173F // e: eyes
         99 => 0xFF3A2560 // c: cape, dark side
         67 => 0xFF57388C // C: cape
-        114 => 0xFFE5173F // r: cape, inside
         98 => 0xFFFF4D6D // b: bow tie
         103 => 0xFF8B8FA3 // g: stone and ash
         71 => 0xFF5D6178 // G: stone in the shade
         113 => 0xFFF7F2FF // q: the light line around him
-        116 => 0xFFF2C49B // t: skin of a hunter
-        84 => 0xFFD39A6E // T: the same in the shade
-        111 => 0xFF9C6B45 // o: beard
-        79 => 0xFF7A4F30 // O: beard in the shade
-        110 => 0xFF5B4636 // n: coat
-        78 => 0xFF3F3026 // N: coat in the shade
         _ => 0
     }
 }
