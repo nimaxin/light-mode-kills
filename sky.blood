@@ -1,0 +1,80 @@
+/// The whole screen as a stage. It is see-through, clicks go through it, and most of the time it isn't there.
+namespace lmk.sky
+
+pub struct Sky {
+    glass: lmk.glass.Glass, canvas: lmk.paint.Canvas
+    /// The top left corner of the screen it lies on, and how large the dots of the pictures are there.
+    left: f64 = 0.0, top: f64 = 0.0, z: f64 = 3.0
+    /// The bats, and the last pictures of the windows they come from.
+    bats: Vec<lmk.bats.Bat> = [], pages: Vec<lmk.red.Photo> = []
+    /// The pictures of one beat of their wings.
+    beats: Vec<lmk.paint.Figure> = []
+}
+
+pub fn Sky.new(screen: u64, title: str) -> Sky needs { lmk.win.Win } {
+    let s = Sky { glass: lmk.glass.Glass.new(screen, title, true), canvas: lmk.paint.Canvas.new(1, 1) }
+    s.glass.haunt(true)
+    for k in 0..4u64 {
+        let f = lmk.paint.flying((k.to_f64() + 0.5) * lmk.paint.BEAT, false)
+        f.outline()
+        s.beats.push(f)
+    }
+    s
+}
+
+/// Lays it over another screen, or over the same one again.
+fn Sky.cover(mut s: Sky, on: lmk.desk.Screen) {
+    let w = (on.r - on.l).to_i64()
+    let h = (on.b - on.t).to_i64()
+    if s.canvas.w == w && s.canvas.h == h && s.left == on.l && s.top == on.t { return }
+    s.canvas = lmk.paint.Canvas.new(w, h)
+    s.left = on.l
+    s.top = on.t
+    s.z = on.z
+    s.bats = []
+}
+
+/// A bitten window was closed, and `page` is the last picture of it. `over` are the windows in front of it, and
+/// `under` is the window that stays on top. When this returns, the pieces already cover the window.
+pub fn Sky.burst(mut s: Sky, on: lmk.desk.Screen, move page: lmk.red.Photo, over: Vec<lmk.desk.Seen>, under: u64, mut rng: std.rand.Rng) needs { lmk.win.Win } {
+    if page.w <= 0 || page.h <= 0 { return }
+    s.cover(on)
+    let l = page.l.to_f64()
+    let t = page.t.to_f64()
+    for bat in lmk.bats.burst(l, t, l + page.w.to_f64(), t + page.h.to_f64(), s.z, mut rng) {
+        // Something else is in front of this piece, so you can't see it.
+        if over.any({ w => bat.x >= w.l && bat.x < w.r && bat.y >= w.t && bat.y < w.b }) { continue }
+        let one = bat.clone()
+        one.page = s.pages.len()
+        s.bats.push(one)
+    }
+    s.pages.push(page)
+    s.paint(under)
+}
+
+/// Draws everything that is there now. `under` is the window that stays on top.
+fn Sky.paint(mut s: Sky, under: u64) needs { lmk.win.Win } {
+    std.slice.fill(mut s.canvas.dots.view_of_mut(), 0)
+    lmk.bats.draw(mut s.canvas, s.bats, s.beats, s.pages, s.left, s.top)
+    s.glass.put(s.canvas, s.left.to_i64(), s.top.to_i64())
+    if !s.glass.shown { s.glass.lift(under); s.glass.show(true) }
+}
+
+/// Lets `dt` seconds pass. `hide` is for a film or a game that fills the screen, and `under` is the window that
+/// stays on top. Returns whether there is something to see.
+pub fn Sky.step(mut s: Sky, dt: f64, hide: bool, under: u64) -> bool needs { lmk.win.Win } {
+    if hide { s.bats = [] }
+    lmk.bats.fly(mut s.bats, dt, s.top, s.z)
+    if s.bats.len() == 0 { s.pages = [] }
+    if s.bats.len() == 0 {
+        if s.glass.shown {
+            s.glass.show(false)
+            // A picture of the whole screen is large, so he doesn't keep it.
+            s.canvas = lmk.paint.Canvas.new(1, 1)
+            s.glass.put(s.canvas, 0, 0)
+        }
+        return false
+    }
+    s.paint(under)
+    true
+}

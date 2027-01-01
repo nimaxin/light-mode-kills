@@ -1,0 +1,55 @@
+namespace lmk.bats
+
+/// A page on which every dot has its own colour.
+fn page(l: i64, t: i64, w: i64, h: i64) -> lmk.red.Photo {
+    let p = lmk.red.Photo { l, t, w, h, dots: std.Vec.filled<u32>((w * h).to_u64(), 0) }
+    for i in 0..p.dots.len() { p.dots[i] = 0xFF000000 | i.to_u32() * 7 }
+    p
+}
+
+test "until a closed window has faded away, the pieces look just like it" {
+    for size in [(760i64, 460i64), (1920, 1040), (210, 130), (1001, 333)] {
+        let p = page(40, 20, size.0, size.1)
+        for z in [3.0f64, 4.0] {
+            let rng = std.rand.seeded(5)
+            let bats = burst(40.0, 20.0, 40.0 + size.0.to_f64(), 20.0 + size.1.to_f64(), z, mut rng)
+            assert bats.len() >= 15 && bats.len() <= 120
+            for _ in 0..15u64 { fly(mut bats, 0.01, 0.0, z) }
+            let c = lmk.paint.Canvas.new(size.0 + 60, size.1 + 50)
+            draw(mut c, bats, [], [p.clone()], 10.0, 5.0)
+            for y in 0..size.1 { for x in 0..size.0 { assert c.dots[((y + 15) * c.w + x + 30).to_u64()] == p.dots[(y * p.w + x).to_u64()] } }
+        }
+    }
+}
+
+test "a piece shows its part of the page, also when it is small and far away from home" {
+    let p = page(100, 50, 800, 600)
+    let rng = std.rand.seeded(3)
+    for some in burst(100.0, 50.0, 900.0, 650.0, 4.0, mut rng) {
+        let b = some.clone()
+        b.age = BORN * 0.39
+        b.x = 500.0
+        b.y = 300.0
+        let c = lmk.paint.Canvas.new(1000, 700)
+        draw(mut c, [b.clone()], [], [p.clone()], 0.0, 0.0)
+        let middle = c.dots[(300 * c.w + 500).to_u64()]
+        let x = b.home_x.to_i64() - 100
+        let y = b.home_y.to_i64() - 50
+        assert [0i64, 1, 800, 801].to_vec().any({ off => middle == p.dots[(y * 800 + x + off).to_u64()] })
+        // There is no bat yet, and the piece has lost more than half of its size.
+        let many = c.dots.filter { d => d != 0 }.len().to_f64()
+        assert many > b.w * b.h * 0.34 && many < b.w * b.h * 0.45
+    }
+}
+
+test "all of them fly up, and after a few seconds they are gone" {
+    let rng = std.rand.seeded(9)
+    let bats = burst(300.0, 500.0, 1100.0, 1000.0, 4.0, mut rng)
+    let many = bats.len()
+    for _ in 0..30u64 { fly(mut bats, 1.0 / 60.0, 0.0, 4.0) }
+    assert bats.len() == many
+    for _ in 0..30u64 { fly(mut bats, 1.0 / 60.0, 0.0, 4.0) }
+    for b in bats { assert b.vy < 0.0 }
+    for _ in 0..150u64 { fly(mut bats, 1.0 / 60.0, 0.0, 4.0) }
+    assert bats.len() == 0
+}

@@ -234,7 +234,7 @@ fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> Pose {
 }
 
 /// How long he needs for a quarter of a wing beat.
-const BEAT: f64 = 0.055
+pub const BEAT: f64 = 0.055
 
 /// Vlad as a bat.
 pub fn flying(now: f64, shades: bool) -> Figure {

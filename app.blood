@@ -7,6 +7,7 @@ const HELLO: u32 = 0x8001
 
 const ARRIVED: [str; 3] = ["Good evening.", "I am awake.", "So. We meet again."]
 const COOL: [str; 2] = ["Deal with it.", "Light mode? What light mode?"]
+const FREE: [str; 4] = ["Fly, my children!", "Be free!", "See you at dinner!", "They grow up so fast."]
 
 struct App {
     /// His own window, what he looks like in it now, and a moment ago.
@@ -39,6 +40,8 @@ struct App {
     turn: u64 = 0
     /// How many seconds ago you last touched the mouse or the keyboard.
     rest: f64 = 0.0
+    /// The bats that come out of a bitten window when you close it.
+    sky: lmk.sky.Sky
 }
 
 /// A light window, and where his mouth is on it, seen from its top left corner.
@@ -331,7 +334,7 @@ fn App.gnaw(mut a: App, dt: f64) needs { lmk.win.Win } {
         if a.prey.done || !a.vlad.bites() { return }
         a.prey.done = true
         if a.sharp == .Some(true) {
-            if lmk.bite.Bitten.new(a.prey.window, a.prey.x.to_i64(), a.prey.y.to_i64(), z.to_i64(), a.glass.screen, [a.glass.window, a.meal.glass.window], mut a.vlad.rng) is .Some(b) {
+            if lmk.bite.Bitten.new(a.prey.window, a.prey.x.to_i64(), a.prey.y.to_i64(), z.to_i64(), a.glass.screen, [a.glass.window, a.meal.glass.window, a.sky.glass.window], mut a.vlad.rng) is .Some(b) {
                 a.vlad.bleed(a.world)
                 a.bitten.push(b)
                 return
@@ -348,15 +351,36 @@ fn App.tend(mut a: App, dt: f64) -> bool needs { lmk.win.Win } {
     a.turn = if a.turn + 1 < a.bitten.len() { a.turn + 1 } else { 0 }
     let i: u64 = 0
     while i < a.bitten.len() {
-        if a.bitten[i].step(dt, a.waiting, i == a.turn) is .Nothing {
+        let news = a.bitten[i].step(dt, a.waiting, i == a.turn)
+        if news is .Nothing {
             if !(a.bitten[i].stage is .Dark) { flows = true }
             i += 1
             continue
+        }
+        if news is .Closed && !a.waiting && !(a.bitten[i].stage is .Healing) {
+            a.shatter(a.bitten[i].window, a.bitten[i].place)
+            if !a.vlad.dead() { a.vlad.tell(FREE[a.vlad.rng.below(4)]) }
         }
         a.bitten[i].close()
         let _ = (try a.bitten.remove(i)).is_ok()
     }
     flows
+}
+/// A bitten window was closed. Its dark copy still shows what was in it, so the pieces show that too.
+fn App.shatter(mut a: App, window: u64, place: lmk.win.Rect) needs { lmk.win.Win } {
+    let l = place.l.to_f64()
+    let t = place.t.to_f64()
+    let w = place.r.to_f64() - l
+    let h = place.b.to_f64() - t
+    let on = lmk.desk.screen_at(l + w / 2.0, t + h / 2.0)
+    let page = a.eye.photo(on, l, t, w, h, a.shown, a.before)
+    a.sky.burst(on, move page, a.over(window), a.glass.window, mut a.vlad.rng)
+}
+/// The windows that were in front of another one when he last looked.
+fn App.over(a: App, window: u64) -> Vec<lmk.desk.Seen> {
+    let out: Vec<lmk.desk.Seen> = []
+    for w in a.desk { if w.id == window { return out }; out.push(w) }
+    []
 }
 /// Gives a window back its light if the mouse is on the holes in it, or all windows if `all` is set.
 fn App.heal(mut a: App, holes: u64, all: bool) -> bool needs { lmk.win.Win } {
@@ -446,6 +470,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     lmk.menu.darken()
     let meal = Meal { glass: lmk.glass.Glass.new(screen_dc, "$TITLE (drink)", true) }
     meal.glass.haunt(true)
+    let sky = lmk.sky.Sky.new(screen_dc, "$TITLE (sky)")
 
     let mouse = lmk.win.Point {}
     let _ = lmk.win.Win.cursor(mut mouse)
@@ -453,7 +478,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     let known = lmk.life.load()
     let life = if known is .Some(l) { l.clone() } else { lmk.life.Life {} }
     let a = App {
-        glass, meal
+        glass, meal, sky
         canvas: lmk.paint.Canvas.new(1, 1)
         shown: lmk.desk.Drawn { canvas: lmk.paint.Canvas.new(1, 1), left: 0, top: 0 }
         before: lmk.desk.Drawn { canvas: lmk.paint.Canvas.new(1, 1), left: 0, top: 0 }
@@ -495,6 +520,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         a.gnaw(dt)
         a.tease(was)
         let flows = a.tend(dt)
+        if a.sky.step(dt, a.waiting, a.glass.window) { flows = true }
         if a.now >= next_check {
             next_check = a.now + 1.0
             if !a.held() && !a.vlad.hunts() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }

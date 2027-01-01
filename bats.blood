@@ -1,0 +1,103 @@
+/// A window that he has bitten is a vampire too, so it doesn't simply close. It breaks, and every piece
+/// turns into a small bat that flies away.
+namespace lmk.bats
+
+/// A piece of the window, and the bat that comes out of it.
+@derive(Copy)
+pub struct Bat {
+    x: f64, y: f64, vx: f64, vy: f64
+    /// How fast it gets faster on its way up.
+    lift: f64
+    /// Its age and how old it gets. Nothing happens at first, so the age begins below zero.
+    age: f64, life: f64
+    /// How large the piece is, how large the dots of the bat are, and where its wings start.
+    w: f64, h: f64, z: i64, beat: i64
+    /// Where the middle of the piece was, and which picture shows it.
+    home_x: f64, home_y: f64, page: u64 = 0
+}
+
+/// How many seconds a piece needs to turn into a bat.
+const BORN: f64 = 0.22
+/// What a piece looks like where its picture is missing.
+const DARK: u32 = 0xFF171717
+
+/// Cuts a window into bats. All numbers are real dots of the screen, and `z` is how many of those a dot of
+/// the larger pictures takes. Windows needs a moment until a closed window has faded away, and that is how
+/// long the pieces still cover it.
+pub fn burst(l: f64, t: f64, r: f64, b: f64, z: f64, mut rng: std.rand.Rng) -> Vec<Bat> {
+    let across = std.f64.clamp(std.f64.round((r - l) / (26.0 * z)), 5.0, 15.0)
+    let down = std.f64.clamp(std.f64.round((b - t) / (24.0 * z)), 3.0, 8.0)
+    let w = (r - l) / across
+    let h = (b - t) / down
+    // Most of them are half as large as he is when he flies.
+    let sizes: [f64; 4] = [0.5, 0.5, 0.75, 1.0]
+    let out: Vec<Bat> = []
+    for j in 0..down.to_u64() {
+        for i in 0..across.to_u64() {
+            let u = (i.to_f64() + 0.5) / across - 0.5
+            let v = (j.to_f64() + 0.5) / down - 0.5
+            let x = l + (i.to_f64() + 0.5) * w
+            let y = t + (j.to_f64() + 0.5) * h
+            out.push(Bat {
+                x, y, home_x: x, home_y: y
+                vx: (u * 230.0 + rng.range_f64(-34.0, 34.0)) * z, vy: (v * 75.0 - rng.range_f64(7.0, 71.0)) * z
+                lift: rng.range_f64(95.0, 230.0) * z, age: 0.0 - rng.range_f64(0.16, 0.28), life: rng.range_f64(2.2, 3.1)
+                w, h, z: std.num.max(std.f64.round(sizes[rng.below(4)] * z).to_i64(), 2), beat: rng.below(4).to_i64()
+            })
+        }
+    }
+    out
+}
+
+/// Lets `dt` seconds pass. Those that are old, or out of sight above `top`, are gone.
+pub fn fly(mut bats: Vec<Bat>, dt: f64, top: f64, z: f64) {
+    for b in mut bats {
+        b.age += dt
+        if b.age < 0.04 { continue }
+        b.vy -= b.lift * dt
+        b.x += (b.vx + std.f64.sin(b.age * 6.0 + b.beat.to_f64() * 1.6) * 34.0 * z) * dt
+        b.y += b.vy * dt
+    }
+    bats.retain { b => b.age < b.life && b.y > top - 20.0 * z }
+}
+
+/// Draws them on a canvas whose top left corner is at (left, top) of the screen. `beats` are the pictures of
+/// one beat of their wings, and `pages` are the last pictures of the windows.
+pub fn draw(mut c: lmk.paint.Canvas, bats: Vec<Bat>, beats: Vec<lmk.paint.Figure>, pages: Vec<lmk.red.Photo>, left: f64, top: f64) {
+    for b in bats {
+        // What is left of a piece. As long as that is all of it, together they look like the window.
+        let rest = 1.0 - std.f64.clamp(b.age / BORN, 0.0, 1.0)
+        if rest > 0.0 && b.page < pages.len() { piece(mut c, b, rest, pages[b.page], left, top) }
+    }
+    for b in bats {
+        if b.age < BORN * 0.4 { continue }
+        // It starts small, and in the end it gets small again.
+        let small = b.age < BORN * 0.8 || b.life - b.age < 0.12
+        let z = if small { std.num.max(b.z / 2, 2) } else { b.z }
+        let wings = ((b.age / lmk.paint.BEAT).to_i64() + b.beat) % 4
+        c.figure(beats[wings.to_u64()], std.f64.round(b.x - left).to_i64(), std.f64.round(b.y - top).to_i64() + 11 * z, z, 0, c.h)
+    }
+}
+
+/// Draws what is left of one piece. It gets smaller, and everything on it gets smaller too.
+fn piece(mut c: lmk.paint.Canvas, b: Bat, rest: f64, page: lmk.red.Photo, left: f64, top: f64) {
+    let across = span(b.x - left, b.w * rest / 2.0, c.w)
+    let down = span(b.y - top, b.h * rest / 2.0, c.h)
+    let columns: Vec<i64> = []
+    for x in across.0..across.1 { columns.push(std.f64.floor(b.home_x + (x.to_f64() + 0.5 + left - b.x) / rest).to_i64() - page.l) }
+    for y in down.0..down.1 {
+        let row = std.f64.floor(b.home_y + (y.to_f64() + 0.5 + top - b.y) / rest).to_i64() - page.t
+        let to = (y * c.w + across.0).to_u64()
+        for i in 0..columns.len() {
+            let from = columns[i]
+            let dot: u32 = if row >= 0 && row < page.h && from >= 0 && from < page.w { page.dots[(row * page.w + from).to_u64()] } else { 0 }
+            c.dots[to + i] = if dot == 0 { DARK } else { dot }
+        }
+    }
+}
+
+/// The dots that are less than `half` away from a place, as far as they are on a canvas with `n` dots.
+fn span(at: f64, half: f64, n: i64) -> (i64, i64) {
+    let first = std.num.max(std.f64.floor(at - half).to_i64(), 0)
+    (first, std.num.max(std.num.min(std.f64.ceil(at + half).to_i64(), n), first))
+}
