@@ -108,8 +108,7 @@ pub fn draw(g: lmk.life.Grave) -> lmk.paint.Canvas {
     let c = lmk.paint.Canvas.new(WIDE / DOT, (HIGH + DOT - 1) / DOT)
     night(mut c)
     stone(mut c, g)
-    c.picture(lmk.art.BAT_UP, 234, 20, 2, false, 999, 0)
-    c.picture(lmk.art.ASH, 172, 126, 1, false, 999, 0)
+    c.figure(lmk.paint.flying(0.0, false), 256, 52, 2, 0, 999)
     for l in [("Light Mode Kills", 136i64, PAPER), ("A vampire on your taskbar", 147, 0xFFA79CC6)] { c.text(l.0, 232 - lmk.font.width(l.0) / 2, l.1, 1, l.2) }
     let big = lmk.paint.Canvas.new(WIDE, HIGH)
     for y in 0..HIGH { for x in 0..WIDE { big.dots[(y * WIDE + x).to_u64()] = c.dots[(y / DOT * c.w + x / DOT).to_u64()] } }

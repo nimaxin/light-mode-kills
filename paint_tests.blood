@@ -51,14 +51,14 @@ test "every row of a picture is as wide as the others, and every letter has a co
         lmk.art.HAND.to_vec(), lmk.art.ARMS.to_vec(), lmk.art.ARMS_GRIP.to_vec(), lmk.art.UMBRELLA.to_vec(), lmk.art.BOOK.to_vec(), lmk.art.BOOK_HAND.to_vec(),
         lmk.art.HIDE.to_vec(), lmk.art.WING_UP.to_vec(), lmk.art.WING_DOWN.to_vec(), lmk.art.FACE.to_vec(), lmk.art.FACE_SIDE.to_vec(), lmk.art.LIDS.to_vec(),
         lmk.art.FACE_HAPPY.to_vec(), lmk.art.FACE_SLEEP.to_vec(), lmk.art.FACE_PANIC.to_vec(), lmk.art.FACE_DIZZY.to_vec(), lmk.art.FACE_BITE.to_vec(),
-        lmk.art.FACE_READ.to_vec(), lmk.art.FACE_READ_ON.to_vec(), lmk.art.FACE_PEEK.to_vec(), lmk.art.SHADES.to_vec()
-    ]
-    let others: Vec<Vec<str>> = [
-        lmk.art.STAR.to_vec(), lmk.art.HEART.to_vec(), lmk.art.BAT_UP.to_vec(), lmk.art.BAT_DOWN.to_vec(), lmk.art.ASH.to_vec(), lmk.art.GRAVE.to_vec()
+        lmk.art.FACE_READ.to_vec(), lmk.art.FACE_READ_ON.to_vec(), lmk.art.FACE_PEEK.to_vec(), lmk.art.SHADES.to_vec(),
+        lmk.art.BAT.to_vec(), lmk.art.BAT_WING_UP.to_vec(), lmk.art.BAT_WING.to_vec(), lmk.art.BAT_WING_DOWN.to_vec(), lmk.art.BAT_SHADES.to_vec(),
+        lmk.art.ASH.to_vec(), lmk.art.ASH_EYES.to_vec(), lmk.art.ASH_BLINK.to_vec(), lmk.art.STONE.to_vec(), lmk.art.EARTH.to_vec(), lmk.art.ROSE.to_vec()
     ]
     for art in him { neat(art) }
-    for art in others { neat(art) }
-    // His parts have a middle, so that they fit on each other.
+    neat(lmk.art.STAR)
+    neat(lmk.art.HEART)
+    // Parts have a middle, so that they fit on each other.
     for art in him { assert art[0].len() % 2 == 0 }
 }
 
@@ -123,4 +123,46 @@ test "the hand with the umbrella lets go of his cape" {
     assert left.dots[l] != skin && left.dots[r] == skin
     let right = dressed(down, false, .None, .Some(false), 0)
     assert right.dots[l] == skin && right.dots[r] != skin
+}
+
+test "his gravestone grows out of the ground, and nothing of it is under the ground" {
+    for z in [3i64, 4] {
+        let w = lmk.vlad.World { z: z.to_f64() }
+        let v = lmk.vlad.Vlad.new(500.0, 500.0, 7)
+        v.mode = .Grave
+        v.since = 10.0
+        let c = Canvas.new(WIDE * z, HIGH * z)
+        let feet = c.h - BELOW * z
+        let before = c.h
+        for now in [10.0f64, 10.1, 10.2, 10.3, 10.4, 10.5] {
+            v.now = now
+            c.vlad(v, w, 500 - c.w / 2, 500 - feet, .None)
+            let (top, last) = rows(c)
+            // At first there is only the earth.
+            assert top <= before && last <= feet + z
+            before = top
+            for i in (feet * c.w).to_u64()..c.dots.len() { assert c.dots[i] >> 24 < 100 }
+        }
+        // The bubble above it starts 21 dots above the ground.
+        assert before >= feet - 20 * z && before < feet - 18 * z
+    }
+}
+
+test "the bat fits under what he says, and his wings beat" {
+    let w = lmk.vlad.World { z: 4.0 }
+    let v = lmk.vlad.Vlad.new(500.0, 500.0, 7)
+    v.mode = .Bat
+    let c = Canvas.new(WIDE * 4, HIGH * 4)
+    let feet = c.h - BELOW * 4
+    let tops: Vec<i64> = []
+    for k in 0..4u64 {
+        v.now = 3.0 * 4.0 * BEAT + (k.to_f64() + 0.5) * BEAT
+        c.vlad(v, w, 500 - c.w / 2, 500 - feet, .None)
+        let (top, last) = rows(c)
+        assert top >= feet - 17 * 4 && last < feet + 4
+        // The middle of him, where his face is.
+        assert c.touched(c.w / 2 - 4, feet - 40, c.w / 2 + 4, feet - 36)
+        tops.push(top)
+    }
+    assert tops[0] < tops[1] && tops[1] == tops[3] && tops[2] <= tops[1]
 }

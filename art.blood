@@ -2,9 +2,9 @@
 /// see-through. Change a letter here and he looks different.
 namespace lmk.art
 
-// Vlad comes first. He is put together from parts that are as wide on the left as on the right of his
-// middle, and his dots are half as wide as those of the other pictures. paint.blood knows how far
-// below the top of his head each part starts, and it draws the light line around him.
+// Vlad, the bat, his ashes and his grave are put together from parts. Each part is as wide on the left
+// as on the right of the middle, and paint.blood knows how far below the top of his head it starts. It
+// also draws the light line around everything.
 
 /// His head without a face, his collar and his clothes.
 pub const BODY: [str; 39] = [
@@ -613,6 +613,226 @@ pub const SHADES: [str; 8] = [
     "........KKKK..........KKKK........",
 ]
 
+/// Vlad as a bat, without wings.
+pub const BAT: [str; 25] = [
+    "...4....................2...",
+    "..422..................222..",
+    "..4B22................22B1..",
+    "..4BB22..............22BB1..",
+    "..4DDD22............22DDD1..",
+    "..2DDD2223333222222222DDD1..",
+    "..22DD2444422222333322DD22..",
+    "....24422222222222222222....",
+    "...332sSSS22222222ssss211...",
+    "..3KKKKssss222222ssssKKKK1..",
+    "..3sssKKKKWs2222sWKKKKsss1..",
+    ".32sswwwiiKKs22sKKiiwwwss11.",
+    ".32SswwiwPiwsssswiwPiwwsd11.",
+    "232SswwIPPIwsssswIPPIwwsd111",
+    ".32SswwIjjIwsssswIjjIwwsd11.",
+    ".32ssswwwwwssDDsswwwwwssd11.",
+    "2322BBBddmdssssssdmddBBB2111",
+    "..32sBBsssmmmmmmmmsssBBd11..",
+    "..2222ssssswMMMMwssddd2211..",
+    "..21122XXddddFFddddXX22111..",
+    "....112RyXXXFLXFXXXXR211....",
+    ".....11RRRRRFXRfRRRRR11.....",
+    ".......112222ff222211.......",
+    ".......1111......1111.......",
+    "......f.f.f......f.f.f......",
+]
+
+/// The left wing of the bat, as high as they go.
+pub const BAT_WING_UP: [str; 22] = [
+    ".87.........................................................",
+    "..887.......................................................",
+    "..77887.....................................................",
+    "...777887...................................................",
+    "...56777887.................................................",
+    "....66677788w...............................................",
+    "....66667777d7..............................................",
+    "...76666665578..............................................",
+    "..7776665575778.............................................",
+    "..77765576657778............................................",
+    ".7775576665766778...........................................",
+    "775576666657666778..........................................",
+    "5575666665766666778.........................................",
+    ".....666657666666778........................................",
+    ".....6665766666666778.......................................",
+    ".....66657665666666778......................................",
+    ".....765756565666666778.....................................",
+    ".....76576....566666677.....................................",
+    ".....757........656665......................................",
+    ".....757.........6566.......................................",
+    ".....57............56.......................................",
+    "....................5.......................................",
+]
+
+/// The left wing of the bat, in the middle.
+pub const BAT_WING: [str; 18] = [
+    "............w...................................................",
+    "......788888d7..................................................",
+    "888888877775788.................................................",
+    "..777777775757788...............................................",
+    "...7777666557677788.............................................",
+    "....66666575766677788...........................................",
+    "....6666576576666677788.........................................",
+    "....666576657666666677788.......................................",
+    "...7765766657666666666777.......................................",
+    "...775766665766666666665........................................",
+    "...77576665766565666666.........................................",
+    "..7757..665765..6565666.........................................",
+    "..757...66575......6565.........................................",
+    "..57....6657..........6.........................................",
+    "........7657....................................................",
+    ".........57.....................................................",
+    ".........57.....................................................",
+    ".........57.....................................................",
+]
+
+/// The left wing of the bat, as low as they go.
+pub const BAT_WING_DOWN: [str; 18] = [
+    "..........w.................................................",
+    ".........7d88888............................................",
+    "........787777778888888.....................................",
+    ".......7855777777777777.....................................",
+    "......7875576666677777......................................",
+    ".....78775757666666665......................................",
+    "....88775765766666666.......................................",
+    "...877765765766666666.......................................",
+    "..8777665765765656565.......................................",
+    ".87776665765766.65656.......................................",
+    "87...665766576..............................................",
+    ".....665766575..............................................",
+    ".....66576657...............................................",
+    ".....757..6657..............................................",
+    ".....757...657..............................................",
+    ".....757....57..............................................",
+    ".....57.....57..............................................",
+    ".....57.....................................................",
+]
+
+/// Sunglasses for the bat.
+pub const BAT_SHADES: [str; 6] = [
+    "KKKKKKKKKKKKKKKKKKKKKKKK",
+    "..KAAKKKKKK..KAAKKKKKK..",
+    "..KAKKKKaaK..KAKKKKaaK..",
+    "...KKKKaaK....KKKKaaK...",
+    "...KKKKKKK....KKKKKKK...",
+    ".....KKKK......KKKK.....",
+]
+
+/// What is left of him.
+pub const ASH: [str; 15] = [
+    "...................NgNnN............6.........",
+    ".................NgNNgNNNn.........6R.........",
+    "...............HNNNNNNNNnnnn......6RX6........",
+    "..............NNNNHNnNgNnnnnn....6RXR6........",
+    ".............NNNNNNNnnnnnnnnnn..6RXXR6........",
+    "............NNNNgNnNnnnnnnnnnnn.6RXR6.........",
+    "...........NNNNNNHNnnnnnnnnnngn6RXRR6.........",
+    "..........NNNNnNNnnnnnnnnnnHggn6RRR6..........",
+    ".........NNNNnNNnNnNnnnnnggnnnnnggNNNNn.......",
+    ".....FF.NNNnNnnngnnnnnnnnngngnggggNNnnnnn.....",
+    "....FLXFNgNNNHnNnnnnnnnnngngnnngggNNNnnnnn....",
+    "....FXRfHNNnNnnnnnnnnnnnnngggnggggnnnnnnnnn...",
+    "...NNffNNNnNnnnnnnnnnnnnngnggggTtgnnnnnnnggg..",
+    "..NNNNNNnnTtnnnnnnnHnTtgngggggGtggnnnnnnTtggg.",
+    "NNNNNHNNNGtnnnngnnnnGtngggggggggggnnnggGtggggg",
+]
+
+/// He is still in there.
+pub const ASH_EYES: [str; 5] = [
+    ".GGG......GGG.....",
+    "GwwwwG...GwwwwG...",
+    "wwIPww...wwIPww...",
+    "wwPPww...wwPPww...",
+    ".wwww.....wwww....",
+]
+
+/// The same eyes, closed.
+pub const ASH_BLINK: [str; 2] = [
+    "G....G...G....G...",
+    ".GGGG.....GGGG....",
+]
+
+/// His gravestone. It grows out of the ground.
+pub const STONE: [str; 38] = [
+    ".............HHHHHHHHHH...............",
+    "...........HHHHHHHHHHHHHH..GN.........",
+    ".........oHNNNNNNNNNNNNNNgGNg.........",
+    ".......looNNNNNNNNNNnnnnnnGNgggG......",
+    "......ooNNNNNNNNNNNNnngnnnNGNgggG.....",
+    ".....oHNNGNNNNNNGnGnnnnnNGnnGNgggG....",
+    "....ooNNNGGNNNNNGGGnnnnnGGnnGgggggG...",
+    "...ooNNNNGGGGNNGGGGGnnGGGGnGgGgggggG..",
+    "...oHNNNNGGGGGGGGGGGGGGGGGnnnnGggggG..",
+    "..oHNNNNNHGGGHGGGGGGGHGGGHnnnnnnggggG.",
+    "..HHNNNNNnHGHNHGGGGGHnHGHnnnnnnnggggG.",
+    "..HHNNNNNNNHNNNHHGHHnnnHnnnnnnnnggggG.",
+    ".HHNnNNNNNNNgNnNnHNnnnnnnnnnnnnnnggggG",
+    ".HHNNNNNNNNNnnnnnnnnNnnnnnngnnnnnggggG",
+    ".HHNNNNNNNNNnnnnnnnNnNnnnnnnnnnnnggggG",
+    ".HHNNNGGGGGGNnnGGnnnGGGGGGnnnnnnnggggG",
+    ".HHNNNGGHHGGnnnGGnnnGGHHGGnnnnnnnggggG",
+    ".HHNNNGGNNGGNngGGnnnGGnnGGnnNnnnNggggG",
+    ".HHNNNGGGGGGnnnGGnnnGGGGGGnnNnnNnggggG",
+    ".HHNNNGGGGHHnnnGGnnnGGHHHHnnnnngnggggG",
+    ".HHNNnGGHGGnnnnGGnnNGGnnnnnnnnNnnggggG",
+    ".HHNNNGGNHGGnnnGGnnNGGngnnnnnnnnnggggG",
+    ".HHNNNGGnNGGnnnGGnnnGGnnnnnnnnnnnggggG",
+    ".HHNNNHHnnHHnnnHHnnnHHnnnnNnnnnnnggggG",
+    ".HHNNNNNNnnnnnnnnnnnnnnnnnnNnnNnnggggG",
+    ".GHNNNnnNnnnnnnnnnnnngnnnnngnnnnnggggG",
+    ".HGGNNNNNnnnnnngNnnnnNngnnnnnnNnnggggG",
+    ".HHNGNnnnnnnnnnnnnnnNnnnnnnnnnnOnOgggG",
+    ".HHNGNNnnnnnnnnnnnnNnnnnnnnnnnOnnooggG",
+    ".HHNNGnnnnnnnnnnnnnnnngnnnnnnOooOOOogG",
+    ".HHNnnnnnnnnnnnnnnnnnnnnnnnOoNnoOOgogG",
+    ".HHNnnNnnnnnnnNnnnnnnnnnnnoOOOoOooOogG",
+    ".HHNNngNnnnnnnNnnnnnnnnnnnnnnnNnnggggG",
+    ".HHNnnnnNnnnnnnNnnnnnNnnNNnnnnnnnggggG",
+    ".HHnnnnnnnnNnnnnNnnnnngnnnnnngnnnggggG",
+    ".HHNnnnnnnnnnnngnnnngnnnnnnnnnnnnggggG",
+    ".HHnnnnnnnnnnnnnnnnNnnnnnNnnnnnnnggggG",
+    ".HHnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnggggG",
+]
+
+/// The ground in front of it.
+pub const EARTH: [str; 9] = [
+    "..................l...........................",
+    "......l...........oo.....lo...l.lo............",
+    "..ll..o.l.lo....loOOlo..rOO...ooOO............",
+    "..o.ooo.ooOOrr.rOOCrOOrrrCcrrrOOCr............",
+    "...oOOooOOCcCrrCrcrcccCcrcccCCrcccrrrrrrrlol..",
+    "...OOCOOcrCrcCcCcCrCcCccCrCCCrCCccccCCcccOOolo",
+    ".loCCccCCCCNNNCCrCCCCcCrCrCNNNCcCrCcNNNrCCrOOO",
+    ".OOCrcccCCCnnnCcCCCcCccCcrCnnnCccCrrgggCCrCcCc",
+    "cccccccccccccccccccccccccccccccccccccccccccccc",
+]
+
+/// Somebody misses him.
+pub const ROSE: [str; 18] = [
+    "..............................yyy.....",
+    ".............................yXXXR....",
+    "............................yXRRXXx...",
+    "............................XRyyRXRx..",
+    "............................XRyXxRRx..",
+    "............................RXRxxRxx..",
+    ".............................xRRRxx...",
+    "..............................oxxo....",
+    "................................Oo....",
+    "................................Oo....",
+    ".................................Oo.ll",
+    ".................................Oolll",
+    ".................................Oloo.",
+    ".............................ll..Oo...",
+    ".............................lll.Oo...",
+    "..............................ool.Oo..",
+    "..................................Oo..",
+    "..................................Oo..",
+]
+
 /// A star, for when he is dizzy.
 pub const STAR: [str; 7] = [
     "...F...",
@@ -631,69 +851,6 @@ pub const HEART: [str; 5] = [
     "bbbbb",
     ".bbb.",
     "..b..",
-]
-
-/// As a bat, wings up.
-pub const BAT_UP: [str; 10] = [
-    ".q.......q..q.......q.",
-    "qcq.....qkqqkq.....qcq",
-    "qccq....qkkkkqq...qccq",
-    "qcCcqq.qkeekeekqqqqcCq",
-    "qcCCccqqkkkkkkqqccCCcq",
-    ".qcCCCcckkwkwkccCCCcq.",
-    "..qcCccCCkkkkCCccCcq..",
-    "...qcqqqcCkkCcqqqcq...",
-    "....q...qqqkqq...q....",
-    "...........q..........",
-]
-
-/// As a bat, wings down.
-pub const BAT_DOWN: [str; 10] = [
-    ".........q..q.........",
-    "........qkqqkq........",
-    "........qkkkkq........",
-    "....qqqqkeekeeqqqq....",
-    "...qcccqkkkkkkqcccq...",
-    "..qcCCCcCwkkwCcCCCcq..",
-    ".qcCCcCCCCkkCCCCcCCcq.",
-    ".qcCcqcCcqkkqcCcqcCcq.",
-    ".qcqq.qcq.qq.qcq.qqcq.",
-    "..q....q......q....q..",
-]
-
-/// What is left of him.
-pub const ASH: [str; 8] = [
-    "..........qq..........",
-    "........qqggqq........",
-    ".......qggggggq.......",
-    ".....qqggkggkggqq.....",
-    "...qqggggggggggGgqq...",
-    "..qggggGggggggGggggq..",
-    ".qggGggggggGgggggGggq.",
-    "..qqqqqqqqqqqqqqqqqq..",
-]
-
-/// His gravestone.
-pub const GRAVE: [str; 19] = [
-    ".......qqqqqqqq.......",
-    ".....qqggggggggqq.....",
-    "....qggggggggggggq....",
-    "...qgggggggggggggGq...",
-    "..qggggggggggggggGGq..",
-    "..qgggGGGggGgGGggGGq..",
-    "..qgggGgGggGgGgGgGGq..",
-    "..qgggGGgggGgGGggGGq..",
-    "..qgggGgGggGgGgggGGq..",
-    "..qggggggggggggggGGq..",
-    "..qgggggggGGgggggGGq..",
-    "..qgggggggGGgggggGGq..",
-    "..qgggggGGGGGGgggGGq..",
-    "..qgggggggGGgggggGGq..",
-    "..qgggggggGGgggggGGq..",
-    "..qgggggggGGgggggGGq..",
-    "..qggggggggggggggGGq..",
-    ".qGGGGGGGGGGGGGGGGGGq.",
-    "..qqqqqqqqqqqqqqqqqq..",
 ]
 
 /// The colour of a letter as 0xAARRGGBB, or 0 for see-through.
@@ -719,6 +876,7 @@ pub fn colour(letter: u8) -> u32 {
         121 => 0xFFF64C62 // y
         122 => 0xFFA496C8 // z: shirt in the shade, from dark to light
         90 => 0xFFD8CEEE // Z
+        119 => 0xFFFFFFFF // w: eyes, teeth, shirt
         87 => 0xFFC5B8E2 // W: eyes in the shade
         86 => 0xFF120B22 // V: suit, from dark to light
         117 => 0xFF231839 // u
@@ -736,15 +894,20 @@ pub fn colour(letter: u8) -> u32 {
         77 => 0xFFA81B3C // M
         112 => 0xFFF0889F // p: tongue
         76 => 0xFFFFB3BC // L: light on a jewel and in his eyes
-        107 => 0xFF231A3D // k: hair, shoes
-        119 => 0xFFFFFFFF // w: eyes, teeth, shirt
-        101 => 0xFFE5173F // e: eyes
-        99 => 0xFF3A2560 // c: cape, dark side
-        67 => 0xFF57388C // C: cape
+        71 => 0xFF2B2D40 // G: stone and ash, from dark to light
+        103 => 0xFF555A73 // g
+        110 => 0xFF858AA2 // n
+        78 => 0xFFB1B6C9 // N
+        72 => 0xFFDDE1EC // H
+        79 => 0xFF2C4A33 // O: leaves and moss, from dark to light
+        111 => 0xFF4F7F43 // o
+        108 => 0xFF93BF5C // l
+        116 => 0xFFFF7A1F // t: embers
+        84 => 0xFFFFD257 // T
+        99 => 0xFF2E1F2B // c: earth, from dark to light
+        67 => 0xFF4C3540 // C
+        114 => 0xFF705049 // r
         98 => 0xFFFF4D6D // b: bow tie
-        103 => 0xFF8B8FA3 // g: stone and ash
-        71 => 0xFF5D6178 // G: stone in the shade
-        113 => 0xFFF7F2FF // q: the light line around him
         _ => 0
     }
 }
