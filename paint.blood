@@ -122,7 +122,7 @@ pub fn Figure.add(mut f: Figure, art: [str], row: i64, flip: bool, toast: u32) {
 }
 
 /// The light line around him. You need it to see him on something dark.
-fn Figure.outline(mut f: Figure) {
+pub fn Figure.outline(mut f: Figure) {
     let line: Vec<u64> = []
     let n = SIDE.to_u64()
     for i in n..n * (n - 1) {
@@ -251,7 +251,7 @@ pub fn flying(now: f64, shades: bool) -> Figure {
 }
 
 /// His ashes, `age` seconds after he died. He opens his eyes, and he blinks once.
-fn ashes(age: f64) -> Figure {
+pub fn ashes(age: f64) -> Figure {
     let f = Figure.new()
     f.add(lmk.art.ASH, 33, false, 0)
     if age < 0.25 || (age > 0.7 && age < 0.82) { f.add(lmk.art.ASH_BLINK, 40, false, 0) } else { f.add(lmk.art.ASH_EYES, 38, false, 0) }

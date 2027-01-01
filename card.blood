@@ -11,8 +11,6 @@ const BLACK: u32 = 0xFF081422
 const MOON: u32 = 0xFFFFF1BF
 const CRATER: u32 = 0xFFECD798
 const LAMP: u32 = 0xFFFFD84A
-const STONE: u32 = 0xFFB4B8CA
-const SHADE: u32 = 0xFF8B8FA3
 const EDGE: u32 = 0xFFF7F2FF
 const CARVED: u32 = 0xFF2B2D40
 const RED: u32 = 0xFFB3122F
@@ -80,18 +78,61 @@ fn half(down: i64) -> i64 {
     std.f64.round(68.0 * std.f64.sqrt(std.f64.max(1.0 - up * up, 0.0))).to_i64()
 }
 
+/// A dot in one of the colours from art.blood. Stone is G, g, n, N and H from dark to light (71, 103, 110,
+/// 78, 72), leaves are O, o and l (79, 111, 108), and earth is c, C and r (99, 67, 114).
+fn dot(mut c: lmk.paint.Canvas, x: i64, y: i64, letter: u8) { c.rect(x, y, 1, 1, lmk.art.colour(letter)) }
+
 fn stone(mut c: lmk.paint.Canvas, g: lmk.life.Grave) {
-    let middle: i64 = 88
+    let middle: i64 = 86
     let top: i64 = 12
-    let foot: i64 = 146
-    for y in 1..foot - top { c.rect(middle - half(y), top + y, half(y) * 2, 1, EDGE) }
-    for y in 2..foot - top {
-        let w = half(y - 1) - 2
-        c.rect(middle - w, top + y, w * 2, 1, STONE)
-        c.rect(middle + w - 6, top + y, 6, 1, SHADE)
+    let foot: i64 = 150
+    let r = std.rand.seeded(5)
+    for y in 0..foot - top { let w = half(y + 1); c.rect(middle - w - 1, top + y, w * 2 + 7, 1, EDGE) }
+    for y in 1..foot - top {
+        let w = half(y)
+        for x in 0 - w..w + 5 {
+            let luck = r.unit()
+            // The light comes from the left. The stone is thick, so you see its dark side on the right.
+            let letter: u8 = if x >= w + 4 { 71 } else if x >= w { 103 }
+                else if x < 2 - w || (y < 3 && x < w / 2) { 72 } else if x >= w - 2 { 110 }
+                else if luck < 0.025 { 110 } else if luck < 0.06 { 72 } else if x + y / 2 > 92 && luck < 0.5 { 110 } else { 78 }
+            dot(mut c, middle + x, top + y, letter)
+        }
     }
-    c.rect(middle - 76, foot - 5, 152, 8, EDGE)
-    c.rect(middle - 75, foot - 4, 150, 7, SHADE)
+    // Cracks, with light on one side.
+    for line in [[(46i64, 20i64), (43, 25), (46, 30), (42, 37), (44, 43), (41, 47)], [(46, 30), (50, 33), (51, 38), (55, 41), (55, 41), (55, 41)], [(-68, 84), (-64, 86), (-62, 91), (-58, 93), (-57, 97), (-57, 97)]] {
+        for k in 1..line.len() {
+            let (ax, ay) = line[k - 1]
+            let (bx, by) = line[k]
+            let n = std.num.max(std.num.max(bx - ax, ax - bx), std.num.max(by - ay, 1))
+            for i in 0..n + 1 { dot(mut c, middle + ax + (bx - ax) * i / n + 1, ay + (by - ay) * i / n, 72); dot(mut c, middle + ax + (bx - ax) * i / n, ay + (by - ay) * i / n, 71) }
+        }
+    }
+    // Moss grows on its left shoulder and at the bottom.
+    for _ in 0..330u64 {
+        let y = r.range_i64(5, 44)
+        let deep = r.range_i64(0, 2 + (44 - y) / 7)
+        dot(mut c, middle - half(y) + deep, top + y, if deep == 0 { 108 } else if r.unit() < 0.6 { 111 } else { 79 })
+    }
+    for _ in 0..260u64 {
+        // The middle stays free for the date.
+        let x = r.range_i64(36, 68) * if r.unit() < 0.5 { 1 } else { -1 }
+        let high = r.range_i64(0, 3 + std.num.max(std.num.max(x, 0 - x) - 46, 0) / 3)
+        dot(mut c, middle + x, foot - 7 - high, if r.unit() < 0.5 { 79 } else { 111 })
+    }
+    // The ground in front of it, with grass.
+    for x in -80..81i64 {
+        let side = x.to_f64() / 81.0
+        let up = foot + 3 - std.f64.round(9.0 * std.f64.sqrt(1.0 - side * side) + 0.7 * std.f64.sin(x.to_f64() * 0.4)).to_i64()
+        for y in up..foot + 5 { let luck = r.unit(); dot(mut c, middle + x, y, if y == up || luck > 0.85 { 114 } else if luck < 0.25 { 99 } else { 67 }) }
+        if r.unit() < 0.62 {
+            let tall = r.range_i64(1, if x < -40 || x > 40 { 6 } else { 3 })
+            for i in 0..tall { dot(mut c, middle + x, up - i, if i == tall - 1 { 108 } else if i == 0 { 79 } else { 111 }) }
+        }
+    }
+    let rose = lmk.paint.Figure.new()
+    rose.add(lmk.art.ROSE, 28, false, 0)
+    c.figure(rose, middle + 50, foot + 1, 2, 0, 999)
     carve(mut c, "R.I.P.", middle, 21, 2, CARVED)
     carve(mut c, "VLAD", middle, 42, 3, CARVED)
     carve(mut c, "He lived ${lmk.life.span(g.lived)}.", middle, 70, 1, CARVED)
@@ -101,14 +142,19 @@ fn stone(mut c: lmk.paint.Canvas, g: lmk.life.Grave) {
     if lmk.font.width(g.killer) <= 58 { carve(mut c, g.killer, middle, y, 2, RED); y += 19 }
     else { for l in lmk.font.wrap(g.killer, 116) { carve(mut c, l, middle, y, 1, RED); y += 11 }; y += 1 }
     if g.lit() { carve(mut c, "in light mode.", middle, y, 1, CARVED) }
-    carve(mut c, g.day, middle, 131, 1, 0xFF6A6E85)
+    carve(mut c, g.day, middle, 131, 1, 0xFF555A73)
 }
 
 pub fn draw(g: lmk.life.Grave) -> lmk.paint.Canvas {
     let c = lmk.paint.Canvas.new(WIDE / DOT, (HIGH + DOT - 1) / DOT)
     night(mut c)
     stone(mut c, g)
-    c.figure(lmk.paint.flying(0.0, false), 256, 52, 2, 0, 999)
+    let bat = lmk.paint.flying(0.0, false)
+    bat.outline()
+    c.figure(bat, 251, 58, 2, 0, 999)
+    let ash = lmk.paint.ashes(0.5)
+    ash.outline()
+    c.figure(ash, 186, 131, 2, 0, 131)
     for l in [("Light Mode Kills", 136i64, PAPER), ("A vampire on your taskbar", 147, 0xFFA79CC6)] { c.text(l.0, 232 - lmk.font.width(l.0) / 2, l.1, 1, l.2) }
     let big = lmk.paint.Canvas.new(WIDE, HIGH)
     for y in 0..HIGH { for x in 0..WIDE { big.dots[(y * WIDE + x).to_u64()] = c.dots[(y / DOT * c.w + x / DOT).to_u64()] } }
