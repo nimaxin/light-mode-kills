@@ -1,0 +1,64 @@
+namespace lmk.party
+
+fn solid(c: lmk.paint.Canvas, x: i64, y: i64) -> u32 { c.dots[(y * c.w + x).to_u64()] >> 24 }
+/// Dances for `secs` seconds from the moment the music starts.
+fn dance(mut p: Party, secs: f64) { for k in 0..(secs * 30.0).to_u64() { p.step(1.0 / 30.0, .Some(k.to_f64() / 30.0)) } }
+
+test "everybody has a place on a small and on a large screen" {
+    for size in [(1280i64, 720i64, 2i64), (1366, 768, 3), (1920, 1080, 4), (2560, 1440, 4), (3840, 2160, 8), (1080, 1920, 4)] {
+        let (w, h, z) = size
+        let p = Party.new(w, h, h - 40, z, 2.4, 1)
+        assert p.guests.len() >= 4
+        for i in 0..p.guests.len() {
+            let x = p.guests[i].x
+            assert x >= 20.0 * z.to_f64() && x <= (w - 20 * z).to_f64()
+            // Nobody stands in front of somebody else, and nobody stands on Vlad's feet.
+            assert std.f64.abs(x - w.to_f64() / 2.0) >= 30.0 * z.to_f64()
+            for j in 0..i { assert std.f64.abs(x - p.guests[j].x) >= 30.0 * z.to_f64() }
+        }
+    }
+}
+
+test "it is dark before anybody comes, and the taskbar stays as it is" {
+    let p = Party.new(960, 540, 500, 2, 2.4, 1)
+    let c = lmk.paint.Canvas.new(960, 540)
+    // While he still looks around, nothing happens.
+    for _ in 0..60u64 { p.step(1.0 / 30.0, .None) }
+    p.draw(mut c)
+    assert solid(c, 10, 10) == 0
+    for _ in 0..60u64 { p.step(1.0 / 30.0, .None) }
+    p.draw(mut c)
+    assert solid(c, 10, 10) > 190
+    assert p.arrived == 0
+    dance(mut p, 8.0)
+    p.draw(mut c)
+    assert p.arrived == p.guests.len()
+    for x in 0..960i64 { for y in 500..540i64 { assert solid(c, x, y) == 0 } }
+}
+
+test "when you come back they are gone at once, except for one" {
+    let p = Party.new(960, 540, 500, 2, 0.0, 1)
+    let c = lmk.paint.Canvas.new(960, 540)
+    dance(mut p, 8.0)
+    p.end()
+    for _ in 0..9u64 { p.step(1.0 / 30.0, .None) }
+    p.draw(mut c)
+    // The light is back after less than a third of a second, and the ghost is still there.
+    assert solid(c, 10, 10) == 0
+    assert solid(c, p.guests[0].x.to_i64(), 500 - 12 * 2) == 255
+    for _ in 0..60u64 { p.step(1.0 / 30.0, .None) }
+    assert !p.on
+    p.draw(mut c)
+    for d in c.dots { assert d == 0 }
+}
+
+test "it can also end before it has begun" {
+    let p = Party.new(960, 540, 500, 2, 2.4, 1)
+    for _ in 0..30u64 { p.step(1.0 / 30.0, .None) }
+    p.end()
+    for _ in 0..30u64 { p.step(1.0 / 30.0, .None) }
+    assert !p.on
+    let c = lmk.paint.Canvas.new(960, 540)
+    p.draw(mut c)
+    for d in c.dots { assert d == 0 }
+}

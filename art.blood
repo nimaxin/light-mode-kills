@@ -4,7 +4,7 @@ namespace lmk.art
 
 // Vlad, the bat, his ashes and his grave are put together from parts. Each part is as wide on the left
 // as on the right of the middle, and paint.blood knows how far below the top of his head it starts. It
-// also draws the light line around everything.
+// also draws the light line around everything but his guests, who have a dark one already.
 
 /// His head without a face, his collar and his clothes.
 pub const BODY: [str; 39] = [
@@ -833,6 +833,177 @@ pub const ROSE: [str; 18] = [
     "..................................Oo..",
 ]
 
+/// A guest at his party.
+pub const GHOST: [str; 37] = [
+    "...............KK...............",
+    "..............KYYK..............",
+    ".............KYYYYK.............",
+    ".............KYYYYK.............",
+    "..............KYYK..............",
+    ".............KXXXXK.............",
+    ".............KXXXXK.............",
+    "............KYYYYYYK............",
+    "............KXXXXXXK............",
+    "...........KXXXXXXXXK...........",
+    "...........KXXXXXXXXK...........",
+    "..........KYYYYYYYYYYK..........",
+    "..........KXXXXXXXXXXK..........",
+    ".........KXXXXXXXXXXXXK.........",
+    "........KKEEEEEEEEEEEEKK........",
+    ".......KEEEEEEEEEEEEEEEQK.......",
+    "......KEEEEEEEEEEEEEEEEEQK......",
+    ".....KEEEEEEEEEEEEEEEEEEQQK.....",
+    ".....KEEEEEEEEEEEEEEEEEEEQK.....",
+    "....KEEEEEKKKEEEEEEKKKEEEQQK....",
+    "....KEEEEEKwKEEEEEEKwKEEEQQK....",
+    "....KEEEEEKKKEEEEEEKKKEEEQQK....",
+    "....KEEEEEKKKEEEEEEKKKEEEQQK....",
+    "...KKEEEEEKKKEEEEEEKKKEEEQQKK...",
+    ".KKEEEBBBEEEEEEEEEEEEEEBBBQEEKK.",
+    "KEEEEEBBBEEEmmmmmmmmEEEBBBQEEEEK",
+    "KEEEEEEEEEEEEmmppmmEEEEEEQQEEEEK",
+    ".KEEKEEEEEEEEEmmmmEEEEEEEQQKEEK.",
+    "..KKKEEEEEEEEEEEEEEEEEEEEQQKKK..",
+    "...KEEEEEEEEEEEEEEEEEEEEEQqqK...",
+    "...KEEEEEEEEEEEEEEEEEEEEEQqqK...",
+    "...KEEEEEEEEEEEEEEEEEEEEEQqqK...",
+    "...KEEEEEEEEEEEEEEEEEEEEEQqqK...",
+    "...KQQQQQQQQQQQQQQQQQQQQQQQQK...",
+    "....KQQQQKKQQQQKKQQQQKKQQQQK....",
+    ".....KQQK..KQQK..KQQK..KQQK.....",
+    "......KK....KK....KK....KK......",
+]
+
+/// The same ghost with its arms up.
+pub const GHOST_UP: [str; 37] = [
+    "................KK................",
+    "...............KYYK...............",
+    "..............KYYYYK..............",
+    "..............KYYYYK..............",
+    "...............KYYK...............",
+    "..............KXXXXK..............",
+    "..............KXXXXK..............",
+    ".............KYYYYYYK.............",
+    ".............KXXXXXXK.............",
+    "............KXXXXXXXXK............",
+    "............KXXXXXXXXK............",
+    "...........KYYYYYYYYYYK...........",
+    "...........KXXXXXXXXXXK...........",
+    "..........KXXXXXXXXXXXXK..........",
+    ".........KKEEEEEEEEEEEEKK.........",
+    "........KEEEEEEEEEEEEEEEQK........",
+    "..KK...KEEEEEEEEEEEEEEEEEQK...KK..",
+    ".KEEK.KEEEEEEEEEEEEEEEEEEQQK.KEEK.",
+    "KEEEEKKEEEEEEEEEEEEEEEEEEEQKKEEEEK",
+    "KEEEEEEEEEEEEEEEEEEEEEEEEEQQEEEEEK",
+    ".KEEEEEEEEEKKEEEEEEEEKKEEEQQEEEEK.",
+    "..KKEEEEEEKKKKEEEEEEKKKKEEQQEEKK..",
+    "....KKEEEEKEEKEEEEEEKEEKEEQQKK....",
+    ".....KEEEEEEEEEEEEEEEEEEEEQQK.....",
+    ".....KEBBBEEEEEEEEEEEEEEBBBQK.....",
+    ".....KEBBBEEEmmmmmmmmEEEBBBQK.....",
+    ".....KEEEEEEEEmmppmmEEEEEEQQK.....",
+    ".....KEEEEEEEEEmmmmEEEEEEEQQK.....",
+    ".....KEEEEEEEEEEEEEEEEEEEEQQK.....",
+    "....KEEEEEEEEEEEEEEEEEEEEEQqqK....",
+    "....KEEEEEEEEEEEEEEEEEEEEEQqqK....",
+    "....KEEEEEEEEEEEEEEEEEEEEEQqqK....",
+    "....KEEEEEEEEEEEEEEEEEEEEEQqqK....",
+    "....KQQQQQQQQQQQQQQQQQQQQQQQQK....",
+    ".....KQQQQKKQQQQKKQQQQKKQQQQK.....",
+    "......KQQK..KQQK..KQQK..KQQK......",
+    ".......KK....KK....KK....KK.......",
+]
+
+/// The same ghost when you come back too early.
+pub const GHOST_OH: [str; 37] = [
+    "...............KK...............",
+    "..............KYYK..............",
+    ".............KYYYYK.............",
+    ".............KYYYYK.............",
+    "..............KYYK..............",
+    ".............KXXXXK.............",
+    ".............KXXXXK.............",
+    "............KYYYYYYK............",
+    "............KXXXXXXK............",
+    "...........KXXXXXXXXK...........",
+    "...........KXXXXXXXXK...........",
+    "..........KYYYYYYYYYYK..........",
+    "..........KXXXXXXXXXXK..........",
+    ".........KXXXXXXXXXXXXK.........",
+    "........KKEEEEEEEEEEEEKK........",
+    ".......KEEEEEEEEEEEEEEEQK.......",
+    "......KEEEEEEEEEEEEEEEEEQK......",
+    ".....KEEEEEEEEEEEEEEEEEEQQK.....",
+    ".....KEEEEEEEEEEEEEEEEEEEQK.....",
+    "....KEEEEEKKKEEEEEEKKKEEEQQK....",
+    "....KEEEEKKwwKEEEEKwwKKEEQQK....",
+    "....KEEEEKKwwKEEEEKwwKKEEQQK....",
+    "....KEEEEKKKKKEEEEKKKKKEEQQK....",
+    "...KKEEEEKKKKKEEEEKKKKKEEQQKK...",
+    ".KKEEEEEEEKKKEEEEEEKKKEEEQQEEKK.",
+    "KEEEEEEEEEEEEEEEEEEEEEEEEQQEEEEK",
+    "KEEEEEEEEEEEEEEEEEEEEEEEEQQEEEEK",
+    ".KEEKEEEEEEEEEmmmmEEEEEEEQQKEEK.",
+    "..KKKEEEEEEEEmmmmmmEEEEEEQQKKK..",
+    "...KEEEEEEEEEmmmmmmEEEEEEQqqK...",
+    "...KEEEEEEEEEEmmmmEEEEEEEQqqK...",
+    "...KEEEEEEEEEEEEEEEEEEEEEQqqK...",
+    "...KEEEEEEEEEEEEEEEEEEEEEQqqK...",
+    "...KQQQQQQQQQQQQQQQQQQQQQQQQK...",
+    "....KQQQQKKQQQQKKQQQQKKQQQQK....",
+    ".....KQQK..KQQK..KQQK..KQQK.....",
+    "......KK....KK....KK....KK......",
+]
+
+/// Another guest. He also dances the other way round.
+pub const BONES: [str; 44] = [
+    "..........KKKKKKKKKKKK..........",
+    ".........K777777777766K.........",
+    ".........K777777777766K.........",
+    ".........K777777777766K.........",
+    ".........K777777777766K.........",
+    ".........K777777777766K.........",
+    ".........KXXXXXXXXXXXXK.........",
+    "......KKKKXXXXXXXXXXXXKKKK......",
+    ".KKKKK77777777777777777777K.....",
+    "KJJJJKKKKKKJJJJJJJJJJKKKKK......",
+    "KJJJJK..KJJJJJJJJJJJJJhK........",
+    "KJJJJK.KJJJJJJJJJJJJJJJhK.......",
+    ".KJJK.KJJJJJJJJJJJJJJJJJhK......",
+    ".KJJK.KJJKKKKKJJJJKKKKKJhK......",
+    ".KJJK.KJJKKyKKJJJJKKyKKJhK......",
+    ".KJJK.KJJKKKKKJJJJKKKKKJhK......",
+    "..KJJK.KJJKKKJJJJJJKKKJhK.......",
+    "..KJJK..KJJJJJJKKJJJJJhK........",
+    "..KJJK...KhhhhhhhhhhhhK.........",
+    "..KJJK...KJJKJKJJKJKJJK.........",
+    "..KJJKK...KJKJKJJKJKJK..........",
+    "...KJJJKK..KKKKJJKKKK...........",
+    "....KKJJJKKKKKKhhKKKKKKK........",
+    "......KKJJJJJJJJJJJJJhhJKK......",
+    "........KKKKKKKhhKKKKKKJJJK.....",
+    "........KJJJJJJJJJJJJhhKKJJKK...",
+    ".........KKKKKKhhKKKKKK..KJJJK..",
+    ".........KJJJJJJJJJJhhK...KKJJK.",
+    "..........KKKKKhhKKKKK.....KJJK.",
+    "..........KJJJJJJJJhhK....KJJK..",
+    "...........KKKKhhKKKK.....KJJK..",
+    "..........KJJJJJJJJJJK...KJJK...",
+    "..........KJJJJJJJJJJK...KJJK...",
+    "...........KJJJJJJJJKK..KJJK....",
+    "............KJJKKKKJJJKKJJJJK...",
+    "...........KJJK....KKJJKJJJJK...",
+    "...........KJJK......KJJJJJJK...",
+    "..........KJJK........KKJJKK....",
+    "..........KJJK........KJJK......",
+    "..........KJJK........KJJK......",
+    "..........KKJJK......KJJKK......",
+    ".........KJJJJJK....KJJJJJK.....",
+    ".........KJJJJJK....KJJJJJK.....",
+    "..........KKKKK......KKKKK......",
+]
+
 /// The two holes in a window where his teeth were.
 pub const HOLES: [str; 22] = [
     "............................",
@@ -933,6 +1104,11 @@ pub fn colour(letter: u8) -> u32 {
         99 => 0xFF2E1F2B // c: earth, from dark to light
         67 => 0xFF4C3540 // C
         114 => 0xFF705049 // r
+        113 => 0xFF7FA3D6 // q: ghosts, from dark to light
+        81 => 0xFFB4D0F0 // Q
+        69 => 0xFFE6F3FF // E
+        104 => 0xFFC9BDB4 // h: bones, from dark to light
+        74 => 0xFFFBF5E6 // J
         98 => 0xFFFF4D6D // b: bow tie
         _ => 0
     }

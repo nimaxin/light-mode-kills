@@ -119,6 +119,19 @@ pub fn full(windows: Vec<Seen>, s: Screen) -> bool {
     false
 }
 
+/// Whether the PC is locked, or Windows asks for a password. Then programs can't get to the desktop.
+pub fn locked() -> bool needs { lmk.win.Win } {
+    let desk = lmk.win.Win.open_desk(0, 0, 0x100)
+    if desk == 0 { return true }
+    let _ = lmk.win.Win.close_desk(desk)
+    false
+}
+/// Whether some program keeps the screen on, such as a film or a video call.
+pub fn filming() -> bool needs { lmk.win.Win } {
+    let wishes: u32 = 0
+    lmk.win.Win.power(16, 0, 0, mut wishes, 4) == 0 && wishes & 2 != 0
+}
+
 /// The window you would click at a place on the screen, or 0 for the wallpaper.
 pub fn at(x: f64, y: f64) -> u64 needs { lmk.win.Win } {
     let w = lmk.win.Win.whole(lmk.win.Win.under(lmk.win.Point { x: x.to_i32(), y: y.to_i32() }), 2)

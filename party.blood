@@ -1,0 +1,256 @@
+/// Nobody is there, so he has guests. When you come back they are gone, and he sits there with his book.
+namespace lmk.party
+
+/// Somebody who dances beside him, and when they arrive, in seconds after the music starts.
+@derive(Copy)
+struct Guest { x: f64, ghost: bool, at: f64 }
+/// A note that floats up from the dancers, or a bit of the cloud in which somebody comes and goes.
+@derive(Copy)
+struct Bit { x: f64, y: f64, vx: f64, vy: f64, age: f64, life: f64, colour: u32, note: bool }
+
+/// The whole screen while he has guests. All places are in real dots, and `z` is how many of those a dot takes.
+pub struct Party {
+    on: bool = false
+    w: i64 = 0, h: i64 = 0, floor: i64 = 0, z: i64 = 3
+    /// Seconds since the light went off, and since the music started. It is below zero while he still
+    /// makes sure that you are gone.
+    t: f64 = 0.0, music: f64 = -1.0
+    /// Seconds since it ended, if it has.
+    over: Option<f64> = .None
+    guests: Vec<Guest> = [], arrived: u64 = 0, bits: Vec<Bit> = [], next_note: f64 = 0.8
+    /// For each square of the wall: the direction it has from the mirror ball, and how far it is.
+    cols: i64 = 0, rows: i64 = 0, angle: Vec<u16> = [], far: Vec<u8> = []
+    rng: std.rand.Rng
+}
+
+/// One for each beam of light.
+const COLOURS: [u32; 7] = [0xFFFF4D6D, 0xFFFFD84A, 0xFF6EE7FF, 0xFFB48CFF, 0xFF7DFFB0, 0xFFFF9DE2, 0xFFFF9A4D]
+const CLOUD: [u32; 3] = [0xFFE6F3FF, 0xFFB4D0F0, 0xFF7A55C0]
+/// How dark the night is, and how many seconds it needs to fall and to end.
+const DARK: f64 = 0.82
+const FALLS: f64 = 0.8
+const ENDS: f64 = 0.2
+/// One guest notices too late that you are back.
+const LATE: f64 = 1.15
+/// The mirror ball: half of its size, and how low it hangs, in dots of `z`.
+const BALL: f64 = 18.0
+const HANGS: f64 = 34.0
+/// How finely the wall is divided: directions, and steps of distance.
+const TURN: u64 = 1024
+const STEPS: u64 = 16
+
+/// A party on a screen of `w` by `h` dots whose taskbar starts at `floor`. `wait` is how long he makes sure first.
+pub fn Party.new(w: i64, h: i64, floor: i64, z: i64, wait: f64, seed: u64) -> Party {
+    let p = Party { on: true, w, h, floor, z, t: 0.0 - wait, rng: std.rand.seeded(seed) }
+    let gap = 34.0 * z.to_f64()
+    let middle = w.to_f64() / 2.0
+    // Ghosts and skeletons, first beside him and then further away, as long as there is room.
+    for k in [-1i64, 1, 2, -2, -3, 3, 4, -4] {
+        let x = middle + k.to_f64() * gap
+        if x < 20.0 * z.to_f64() || x > w.to_f64() - 20.0 * z.to_f64() { continue }
+        p.guests.push(Guest { x, ghost: p.guests.len() % 4 == 0 || p.guests.len() % 4 == 2, at: 0.7 + 0.45 * p.guests.len().to_f64() })
+    }
+    p.cols = (w + z - 1) / z
+    p.rows = (floor + z - 1) / z
+    let y0 = HANGS
+    let x0 = p.cols.to_f64() / 2.0
+    let most = std.f64.hypot(x0, p.rows.to_f64())
+    for j in 0..p.rows {
+        for i in 0..p.cols {
+            let dx = i.to_f64() + 0.5 - x0
+            let dy = j.to_f64() + 0.5 - y0
+            let turn = std.f64.atan2(dy, dx) / 6.2831853 + 0.5
+            p.angle.push(((turn * TURN.to_f64()).to_u64() % TURN).to_u16())
+            p.far.push(std.num.min((std.f64.hypot(dx, dy) / most * STEPS.to_f64()).to_u64(), STEPS - 1).to_u8())
+        }
+    }
+    p
+}
+
+fn Party.cloud(mut p: Party, x: f64, y: f64, many: u64) {
+    let z = p.z.to_f64()
+    for k in 0..many {
+        let way = p.rng.range_f64(0.0, 6.283)
+        let fast = p.rng.range_f64(14.0, 50.0) * z
+        p.bits.push(Bit { x, y, vx: std.f64.cos(way) * fast, vy: std.f64.sin(way) * fast - 10.0 * z, age: 0.0, life: p.rng.range_f64(0.35, 0.8), colour: CLOUD[k % 3], note: false })
+    }
+}
+
+/// It has been going on for `secs` seconds already, and you come in.
+pub fn Party.rush(mut p: Party, secs: f64) {
+    p.t = secs
+    p.music = secs
+    p.next_note = secs
+    p.arrived = p.guests.len()
+}
+
+/// You are back, or everybody is tired.
+pub fn Party.end(mut p: Party) {
+    if !p.on || p.over is .Some(_) { return }
+    p.over = .Some(0.0)
+    let here = p.arrived
+    for i in 1..std.num.max(here, 1) { let x = p.guests[i].x; p.cloud(x, p.floor.to_f64() - 14.0 * p.z.to_f64(), 12) }
+}
+
+/// Lets `dt` seconds pass. `music` says how long he has been dancing, if he is.
+pub fn Party.step(mut p: Party, dt: f64, music: Option<f64>) {
+    if !p.on { return }
+    p.t += dt
+    let z = p.z.to_f64()
+    for b in mut p.bits { b.age += dt; b.x += (b.vx + if b.note { std.f64.sin(b.age * 6.0) * 9.0 * z } else { 0.0 }) * dt; b.y += b.vy * dt }
+    p.bits.retain { b => b.age < b.life }
+    if p.over is .Some(since) {
+        let now = since + dt
+        p.over = .Some(now)
+        if p.arrived > 0 && since < LATE && now >= LATE { let x = p.guests[0].x; p.cloud(x, p.floor.to_f64() - 14.0 * z, 16) }
+        if now > ENDS && (now > LATE || p.arrived == 0) && p.bits.len() == 0 { p.on = false }
+        return
+    }
+    if music is .Some(now) { p.music = now } else { return }
+    while p.arrived < p.guests.len() && p.music >= p.guests[p.arrived].at {
+        let x = p.guests[p.arrived].x
+        p.arrived += 1
+        p.cloud(x, p.floor.to_f64() - 14.0 * z, 12)
+    }
+    if p.music >= p.next_note {
+        p.next_note = p.music + 0.28
+        let who = p.rng.below(p.arrived + 1)
+        let x = if who == p.arrived { p.w.to_f64() / 2.0 } else { p.guests[who].x }
+        p.bits.push(Bit {
+            x: x + p.rng.range_f64(-11.0, 11.0) * z, y: p.floor.to_f64() - 36.0 * z, vx: p.rng.range_f64(-8.0, 8.0) * z, vy: -22.0 * z
+            age: 0.0, life: 1.7, colour: COLOURS[p.rng.below(7)], note: true
+        })
+    }
+}
+
+/// How dark it is, from 0 to 1.
+fn Party.night(p: Party) -> f64 {
+    let falls = std.f64.clamp(p.t / FALLS, 0.0, 1.0)
+    if p.over is .Some(since) { falls * std.f64.clamp(1.0 - since / ENDS, 0.0, 1.0) } else { falls }
+}
+
+/// One part of a colour: `dark` is what the night has of it, and a beam adds `much` of the lowest eight bits of `c`.
+fn lit(c: u32, dark: f64, much: f64, night: f64) -> u32 {
+    std.f64.min(dark * night * DARK + (c & 255).to_f64() * much, 255.0 * night * DARK).to_u32()
+}
+
+/// The colour of every direction and distance: the night, and beams of light that turn around the ball.
+fn Party.beams(p: Party, night: f64) -> Vec<u32> {
+    let out = std.Vec.with_capacity<u32>(TURN * STEPS)
+    let on = std.f64.clamp(p.music / 0.8, 0.0, 1.0) * night
+    for s in 0..STEPS {
+        let light = on * (0.36 - 0.3 * s.to_f64() / STEPS.to_f64())
+        for a in 0..TURN {
+            let at = a.to_f64() / TURN.to_f64() * 7.0 + p.music * 0.36
+            let beam = std.f64.floor(at)
+            let off = std.f64.abs(at - beam - 0.5) * 2.0
+            let much = light * std.f64.clamp((0.24 - off) / 0.08, 0.0, 1.0)
+            let c = COLOURS[((beam.to_i64() % 7 + 7) % 7).to_u64()]
+            out.push(((255.0 * night * DARK).to_u32() << 24) | (lit(c >> 16, 9.0, much, night) << 16) | (lit(c >> 8, 5.0, much, night) << 8) | lit(c, 30.0, much, night))
+        }
+    }
+    out
+}
+
+/// Draws everything except Vlad himself on a canvas as large as the screen.
+pub fn Party.draw(p: Party, mut c: lmk.paint.Canvas) {
+    let night = p.night()
+    let z = p.z
+    if night > 0.0 {
+        let look = p.beams(night)
+        for j in 0..p.rows {
+            let from = (j * p.z * c.w).to_u64()
+            let at = (j * p.cols).to_u64()
+            for i in 0..p.cols.to_u64() {
+                let d = look[p.far[at + i].to_u64() * TURN + p.angle[at + i].to_u64()]
+                let left = from + i * z.to_u64()
+                for k in left..std.num.min(left + z.to_u64(), from + c.w.to_u64()) { c.dots[k] = d }
+            }
+            // The other rows of these squares look the same.
+            for k in 1..z { if j * z + k < p.floor { c.dots.copy_within(from + (k * c.w).to_u64(), from, c.w.to_u64()) } }
+        }
+        for i in (p.floor * c.w).to_u64()..c.dots.len() { c.dots[i] = 0 }
+    } else { std.slice.fill(mut c.dots.view_of_mut(), 0) }
+    let x = p.w / 2
+    if p.over is .None && p.music > 0.0 {
+        p.spots(mut c)
+        let y = p.ball(mut c, x)
+        for i in 0..9i64 {
+            let way = p.music * (0.8 + 0.06 * (i % 3).to_f64()) + i.to_f64() * 0.7
+            let out = BALL * (1.5 + 0.42 * (i % 3).to_f64()) * z.to_f64()
+            let bat = lmk.paint.flying(p.music + i.to_f64() * 0.07, false)
+            bat.outline()
+            let small = std.num.max(z / 2, 2)
+            c.figure(bat, x + (std.f64.cos(way) * out * 1.5).to_i64(), y + (std.f64.sin(way) * out * 0.62).to_i64() + 15 * small, small, 0, p.floor)
+        }
+    }
+    let (n, hop) = lmk.vlad.beat(p.music)
+    for i in 0..p.arrived {
+        let g = p.guests[i]
+        if p.over is .Some(since) {
+            if i > 0 || since >= LATE { continue }
+            let f = lmk.paint.Figure.new()
+            f.add(lmk.art.GHOST_OH, 4, false, 0)
+            let shakes = if since > LATE - 0.4 { (since * 40.0).to_i64() % 3 - 1 } else { 0 }
+            c.figure(f, g.x.to_i64() + shakes * z / 2, p.floor, z, 0, p.floor)
+            continue
+        }
+        let even = (n + i.to_i64()) % 2 == 0
+        let f = lmk.paint.Figure.new()
+        if !g.ghost { f.add(lmk.art.BONES, 5, even, 0) } else if even { f.add(lmk.art.GHOST_UP, 4, n % 8 > 3, 0) } else { f.add(lmk.art.GHOST, 4, n % 8 > 3, 0) }
+        c.figure(f, g.x.to_i64(), p.floor - (hop * (if g.ghost { 8.0 } else { 3.5 }) * z.to_f64()).to_i64(), z, 0, p.floor)
+    }
+    for b in p.bits { p.bit(mut c, b) }
+}
+
+fn Party.bit(p: Party, mut c: lmk.paint.Canvas, b: Bit) {
+    let z = p.z
+    let solid: u32 = if b.life - b.age > 0.25 { 255 } else { 120 }
+    let colour = lmk.paint.faded(b.colour, solid)
+    let x = b.x.to_i64()
+    let y = b.y.to_i64()
+    // Nothing falls on the taskbar.
+    if !b.note { if y + z <= p.floor { c.rect(x - z / 2, y - z / 2, z + z / 2, z + z / 2, colour) }; return }
+    c.rect(x, y + 5 * z, 2 * z, 2 * z, colour)
+    c.rect(x + 2 * z, y, z, 7 * z, colour)
+    c.rect(x + 3 * z, y, 2 * z, z, colour)
+    c.rect(x + 4 * z, y + z, z, 2 * z, colour)
+}
+
+/// Spots of light that the ball throws on the wall.
+fn Party.spots(p: Party, mut c: lmk.paint.Canvas) {
+    let z = p.z
+    for i in 0..34i64 {
+        let way = i.to_f64() * 2.399 + p.music * 0.5
+        let out = (0.3 + 0.7 * ((i * 61 % 100).to_f64() / 100.0)) * p.cols.to_f64() * 0.55
+        let x = p.cols.to_f64() / 2.0 + std.f64.cos(way) * out
+        let y = HANGS + std.f64.sin(way) * out * 0.7
+        if y < 0.0 || y + 2.0 > p.rows.to_f64() { continue }
+        c.rect(x.to_i64() * z, y.to_i64() * z, 3 * z, 2 * z, lmk.paint.faded(COLOURS[(i % 7).to_u64()], 110))
+    }
+}
+
+/// A ball of small mirrors. It comes down on its string when the music starts. Returns how low its middle is.
+fn Party.ball(p: Party, mut c: lmk.paint.Canvas, x: i64) -> i64 {
+    let z = p.z
+    let down = 1.0 - std.f64.clamp(p.music / 0.7, 0.0, 1.0)
+    let y = ((HANGS - down * down * (HANGS + BALL)) * z.to_f64()).to_i64()
+    c.rect(x - z / 2, 0, z, std.num.max(y, 0), 0xFF7C6F9C)
+    let tile = 4 * z
+    let n: i64 = 5
+    let tick = lmk.vlad.beat(p.music).0
+    for j in 0 - n..n + 1 {
+        for i in 0 - n..n + 1 {
+            let d = std.f64.hypot(i.to_f64(), j.to_f64()) * 4.0
+            if d > BALL { continue }
+            let l = x + i * tile - tile / 2
+            let t = y + j * tile - tile / 2
+            c.rect(l, t, tile, tile, 0xFF241640)
+            // Every other mirror is white, and the rest change their colour with the music.
+            let odd = (i * 3 + j * 5 + tick) % 7
+            let colour = if (i + j) % 2 == 0 { 0xFFF4F0FF } else { COLOURS[(if odd < 0 { odd + 7 } else { odd }).to_u64()] }
+            c.rect(l + z / 2, t + z / 2, tile - z, tile - z, lmk.paint.faded(colour, (255.0 - d / BALL * 110.0).to_u32()))
+        }
+    }
+    y
+}

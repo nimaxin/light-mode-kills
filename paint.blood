@@ -216,14 +216,17 @@ fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> Pose {
         .Run => Pose { face: .Panic, legs: .Run, arms: .Up, back, other: ms / 90 % 2 == 0 }
         .Held if v.thirsty => Pose { face: .Happy, legs: .Run, arms: .Up, other: ms / 160 % 2 == 0 }
         .Held => Pose { face: .Panic, legs: .Run, arms: .Up, back, other: ms / 160 % 2 == 0 }
-        // A small hop is fun, and so is a good drink.
-        .Fall => if v.hits == 1 || v.now - v.glad < 1.4 { Pose { face: .Happy, arms: .Up } } else { Pose { face: .Panic, legs: .Run, arms: .Up, back } }
+        // A small hop is fun, and so is a good drink, or a party.
+        .Fall => if v.hits == 1 || v.host || v.now - v.glad < 1.4 { Pose { face: .Happy, arms: .Up } } else { Pose { face: .Panic, legs: .Run, arms: .Up, back } }
         .Hide => Pose { face: .Peek, arms: .Hide }
         .Read => Pose { face: if ms / 1300 % 2 == 0 { .Read } else { .ReadOn }, arms: .Book }
         .Sleep => Pose { face: .Sleep }
         .Bite | .Sink => Pose { face: .Bite, legs: .Run, arms: .Grip, other: ms / 220 % 2 == 0 }
         .Drink if v.y >= w.floor && v.x != v.to_x => walking(ms, back)
         .Drink => Pose { face: if v.gulp > 0.0 && ms % 1900 < 700 { .Happy } else { .Side }, back }
+        .Dance => Pose { face: .Happy, arms: if lmk.vlad.beat(v.now - v.since).0 % 2 == 0 { .Up } else { .Down } }
+        // He looks around. Is anybody there?
+        .Idle if v.host => Pose { face: .Side, back: ms / 500 % 2 == 0 }
         _ => {
             if ms % 3400 < 140 { Pose { face: .Blink } }
             else if v.now - v.glad < 1.4 { Pose { face: .Happy } }
@@ -406,7 +409,7 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     let hot = v.heat > lmk.vlad.HOT && !v.dead()
     let bat = v.mode is .Bat || (v.mode is .Hunt && v.now >= v.until)
     let grown = std.f64.clamp((v.now - v.since) / 0.5, 0.0, 1.0)
-    let dry = v.umbrella && !(bat || hot || v.mode is .Hide | .Bite | .Sink | .Ash | .Grave)
+    let dry = v.umbrella && !(bat || hot || v.mode is .Hide | .Bite | .Sink | .Dance | .Ash | .Grave)
     if bat || v.dead() {
         let f = if bat { flying(v.now, v.shades) } else if v.mode is .Ash { ashes(v.now - v.since) } else { grave(grown) }
         f.outline()
@@ -415,21 +418,26 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     } else {
         // A window is hard to bite, so he trembles until his teeth are in.
         let shake = if hot || (v.mode is .Sink && v.now - v.since < lmk.vlad.CHEW) { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
+        // When he dances he hops on every beat, and goes from side to side.
+        let music = v.music()
+        let hop = if music is .Some(m) { lmk.vlad.beat(m).1 } else { 0.0 }
+        let sway = if music is .Some(m) { (std.f64.sin(m * 3.0) * 2.5 * w.z).to_i64() } else { 0 }
         // When he reads he sits down behind the edge, so you see more of your screen.
-        let feet = y + if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 }
+        let feet = y + if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 - (hop * 5.5 * w.z).to_i64() }
         let floats = v.mode is .Fall | .Held | .Bite | .Sink || (v.mode is .Drink && v.y < w.floor)
         // In the air you see the light line under his shoes too.
-        let ground = if floats { y + 2 * z } else { y }
+        let ground = if floats || hop > 0.3 { y + 2 * z } else { y }
         if !floats { c.rect(x - 9 * z, y, 18 * z, z, faded(0xFF0A0519, 90)) }
         let wings: Option<bool> = if v.mode is .Drink && floats && !dry { .Some((v.now * 9.0).to_i64() % 2 == 0) } else { .None }
         let umbrella: Option<bool> = if dry { .Some(v.dir < 0.0) } else { .None }
         let toast = std.f64.clamp(100.0 - v.hp, 0.0, 100.0).to_u32()
-        let him = dressed(pose(v, w), v.shades && !(v.mode is .Hide), wings, umbrella, toast)
+        // Nobody goes to a party without sunglasses.
+        let him = dressed(pose(v, w), (v.shades && !(v.mode is .Hide)) || music is .Some(_), wings, umbrella, toast)
         if hot { c.figure(him.flames(v.now, v.heat), x + shake, feet, z, 0, ground) }
         him.outline()
         let quarters = if v.mode is .Fall | .Bite { (std.f64.floor(v.turns).to_i64() % 4 + 4) % 4 } else { 0 }
         if v.now < v.dizzy { c.stars(x, y, z, v.now, false) }
-        c.figure(him, x + shake, feet, z, quarters, if quarters == 0 { ground } else { c.h })
+        c.figure(him, x + shake + sway, feet, z, quarters, if quarters == 0 { ground } else { c.h })
         if v.now < v.dizzy { c.stars(x, y, z, v.now, true) }
     }
     if v.mode is .Drink && v.gulp > 0.0 { c.straw(x, y - 12 * z, z, if v.dir < 0.0 { -1 } else { 1 }, v.deep, v.now) }
@@ -442,7 +450,7 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
         c.rect(x - full / 2, bar, (full.to_f64() * v.hp / 100.0).to_i64(), z, RED)
     }
     // On the mouse he talks beside himself, so that you still see where you point.
-    let up = if v.mode is .Bite { 0 } else if bat { 17 } else if v.mode is .Ash { 11 } else if v.dead() { 21 } else if hot { 35 } else if dry { 36 } else { 26 }
+    let up = if v.mode is .Bite { 0 } else if bat { 17 } else if v.mode is .Ash { 11 } else if v.dead() { 21 } else if hot { 35 } else if dry { 36 } else if v.mode is .Dance { 33 } else { 26 }
     let ceiling = std.f64.round(w.ceiling).to_i64() - top
     if says is .Some(text) { c.bubble(text, x, y, up, z, ceiling, hot) }
 }

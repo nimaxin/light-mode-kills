@@ -11,6 +11,8 @@ pub enum Mode {
     Sink
     /// He floats beside something red and drinks it through a straw.
     Drink
+    /// Nobody is there, and he has guests.
+    Dance
     Ash, Grave
 }
 
@@ -77,6 +79,10 @@ pub struct Vlad {
     thirsty: bool = false
     /// How long you have held him still in front of a light window.
     tempted: f64 = 0.0
+    /// He has planned a party, so he dances when he gets to the middle of the taskbar.
+    host: bool = false
+    /// When he will say that there was no ghost.
+    alibi: Option<f64> = .None
     /// How much of his drink is gone, from 0 to 1, and how fast that goes. It is 0 until the drink is ready.
     drunk: f64 = 0.0, gulp: f64 = 0.0
     /// The side his drink is on. `deep` is how many dots it is under his mouth if he can't get to the
@@ -110,7 +116,7 @@ const COOL: f64 = 0.08
 
 const BURN: [str; 9] = ["TOO BRIGHT!", "MY SKIN!", "Who uses light mode?!", "IT BURNS!", "Dark mode! Please!", "Close it! CLOSE IT!", "Aaaaah!", "MY CAPE!", "HELP ME, HUMAN!"]
 const CALM: [str; 4] = ["Ahh, darkness.", "Much better.", "Thank you, human.", "I smell toast. Is it me?"]
-const BORED: [str; 8] = ["Got any blood?", "Only 500 more years.", "No garlic today, please.", "I used to have a castle.", "Nice taskbar. I'll take it.", "I'm thirsty. Carry me to something red.", "Wiggle your mouse at me. I dare you.", "Hold me in front of something white. I bite it."]
+const BORED: [str; 9] = ["Got any blood?", "Only 500 more years.", "No garlic today, please.", "I used to have a castle.", "Nice taskbar. I'll take it.", "I'm thirsty. Carry me to something red.", "Wiggle your mouse at me. I dare you.", "Hold me in front of something white. I bite it.", "Go and get a coffee. Take your time."]
 const NIGHT: [str; 3] = ["My favourite time.", "Still awake? Me too.", "What a lovely night."]
 const MORNING: [str; 2] = ["Close the curtains, please.", "Is it night yet?"]
 const HELD: [str; 4] = ["Put me down!", "I am a COUNT!", "Not the cape!", "Higher!"]
@@ -128,6 +134,12 @@ const SMELLS: [str; 4] = ["Red! Drop me here!", "Ooh! Let go, let go!", "I smell
 const SIPS: [str; 4] = ["Slurp.", "Sluuuurp.", "Glug glug glug.", "Mmmmh."]
 const GROWLS: [str; 4] = ["Grrr! Light mode!", "Let me bite it!", "I can fix this.", "Hold me still. Dinner."]
 const TURNED: [str; 5] = ["One of us.", "Much better.", "Tasty. A bit dry.", "Welcome to the dark side.", "I fixed it."]
+const PARTY: [str; 6] = ["Louder! Nobody is home!", "Five, six, seven, eight!", "Best party in 500 years.", "Humans never know.", "Who invited the skeletons?", "Dance, Bones, dance!"]
+const CAUGHT: [str; 3] = ["Back already? I was reading.", "Oh, hello. I was reading.", "Party? No. I was reading."]
+/// He hides that there was a party for this many seconds.
+const READS: f64 = 5.0
+/// How fast the music is, in beats for each second.
+const TEMPO: f64 = 1.9
 const WAKE: [str; 2] = ["I was not sleeping.", "Hm? What? Blood?"]
 const DRY: [str; 3] = ["Ha! I brought an umbrella.", "Try again, light mode.", "I came prepared this time."]
 const BACK: [str; 3] = ["I am back.", "Death was boring.", "Did you miss me?"]
@@ -258,7 +270,8 @@ pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
     let light = feel(w.light, w.z, v.x, v.y, v.perch != 0)
     if light > FINE { v.sunny = v.now }
     if v.umbrella && v.now - v.sunny > 8.0 && v.mode is .Idle | .Walk { v.umbrella = false; v.tell("No sun. Good.") }
-    if v.shades || v.umbrella || v.mode is .Sink { light = 0.0 }
+    // His teeth are busy, or it is dark at his party, and nobody burns him before he has told his lie.
+    if v.shades || v.umbrella || v.host || v.mode is .Sink | .Dance || (v.mode is .Read && v.now < v.until) { light = 0.0 }
     v.heat += (light - v.heat) * std.f64.min(1.0, dt * 8.0)
     if v.heat > HOT {
         v.burned = v.now
@@ -279,6 +292,7 @@ pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
         .Bite => { v.hang(w, dt); return }
         .Sink => { if v.now >= v.until { v.let_go(w) }; return }
         .Drink => { v.sip(w, dt); return }
+        .Dance => { v.x = std.f64.clamp(v.x, w.left, std.f64.max(w.left, w.right)); v.y = w.floor; v.say(PARTY, 8.0); return }
         _ => {}
     }
     if v.perch == 0 {
@@ -325,13 +339,15 @@ fn Vlad.relax(mut v: Vlad, w: World, dt: f64) {
         return
     }
     if v.mode is .Read {
+        if v.alibi is .Some(at) { if v.now >= at { v.alibi = .None; v.tell("Ghost? What ghost?") } }
         // He puts the book away when you stop working.
-        if !w.busy { v.turn(.Idle, 2.0) }
+        if !w.busy && v.now >= v.until { v.turn(.Idle, 2.0) }
         return
     }
     if v.now < v.dizzy { v.x += std.f64.sin(v.now * 6.0) * 16.0 * w.z * dt; return }
     if v.mode is .Walk { v.stride(w, WALK * w.z * dt) }
     if v.now < v.until { return }
+    if v.host { v.to_party(w); return }
     if w.away { v.turn(.Sleep, 1.0); return }
     if w.busy { v.angry = false; v.turn(.Read, 0.0); return }
     if v.angry { v.hunt(w); v.tell("My turn!"); return }
@@ -403,6 +419,7 @@ fn Vlad.land(mut v: Vlad, on: u64) {
     v.turns = 0.0
     let thrown = v.spin != 0.0
     v.spin = 0.0
+    if v.host { v.turn(.Idle, 0.0); return }
     v.turn(.Idle, 1.5)
     if v.bounces > 0 { v.say(THROWN, 2.5); v.angry = thrown && v.rng.unit() < 0.35 }
 }
@@ -632,6 +649,60 @@ fn Vlad.let_go(mut v: Vlad, w: World) {
     v.glad = v.now + 1.0
     v.fall(0.0, -70.0 * w.z)
     v.say(TURNED, 0.0)
+}
+
+/// Whether he has time for a party.
+pub fn Vlad.free(v: Vlad) -> bool { !v.leaving && v.heat <= HOT && v.mode is .Idle | .Walk | .Hide | .Read | .Sleep }
+/// You seem to be away. He waits a moment longer, to be sure.
+pub fn Vlad.sneak(mut v: Vlad) {
+    if !v.free() { return }
+    v.host = true
+    v.turn(.Idle, SURE)
+    v.tell("Are they gone?")
+}
+/// How long he waits, in seconds.
+pub const SURE: f64 = 2.4
+/// The light is off, so he flies to the middle of the taskbar.
+fn Vlad.to_party(mut v: Vlad, w: World) {
+    let middle = (w.left + w.right) / 2.0
+    if v.perch == 0 && std.f64.abs(v.x - middle) < 16.0 * w.z { v.dance() } else { v.fly(w, (middle, w.floor)) }
+}
+fn Vlad.dance(mut v: Vlad) {
+    v.host = false
+    v.perch = 0
+    v.turn(.Dance, 0.0)
+    v.tell("PARTY!")
+}
+/// The party has been going on for `secs` seconds already, and you didn't know.
+pub fn Vlad.revel(mut v: Vlad, w: World, secs: f64) {
+    if !v.free() { return }
+    v.x = (w.left + w.right) / 2.0
+    v.y = w.floor
+    v.dance()
+    v.since = v.now - secs
+}
+/// For how many seconds he has been dancing.
+pub fn Vlad.music(v: Vlad) -> Option<f64> { if v.mode is .Dance { .Some(v.now - v.since) } else { .None } }
+/// The number of this beat of the music, and how high everybody is in it, from 0 to 1.
+pub fn beat(music: f64) -> (i64, f64) {
+    let b = std.f64.max(music, 0.0) * TEMPO
+    (std.f64.floor(b).to_i64(), std.f64.sin((b - std.f64.floor(b)) * 3.14159))
+}
+/// You are back. `dark` says whether the light was off, and `ghost` whether one of his guests is still there.
+pub fn Vlad.caught(mut v: Vlad, w: World, dark: bool, ghost: bool) {
+    if v.mode is .Dance {
+        v.puff(w, 8, false)
+        v.turn(.Read, READS)
+        v.said = -99.0
+        v.say(CAUGHT, 0.0)
+        v.alibi = if ghost { .Some(v.now + 3.4) } else { .None }
+    } else if v.host { v.tell(if dark { "I did nothing." } else { "Oh. You are still here." }) }
+    v.host = false
+}
+/// Everybody is tired, so he goes to sleep.
+pub fn Vlad.tired(mut v: Vlad) {
+    v.host = false
+    if v.mode is .Dance { v.turn(.Sleep, 3.0); v.tell("Good night, everybody.") }
 }
 
 /// You tease him with the mouse, so he goes after it.

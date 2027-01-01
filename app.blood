@@ -40,13 +40,34 @@ struct App {
     turn: u64 = 0
     /// How many seconds ago you last touched the mouse or the keyboard.
     rest: f64 = 0.0
-    /// The bats that come out of a bitten window when you close it.
-    sky: lmk.sky.Sky
+    /// The bats that come out of a bitten window when you close it, and the guests he has when you are away.
+    sky: lmk.sky.Sky, host: Host = Host {}
 }
 
 /// A light window, and where his mouth is on it, seen from its top left corner.
 @derive(Copy)
 struct Prey { window: u64 = 0, x: f64 = 0.0, y: f64 = 0.0, done: bool = false }
+
+/// For how many seconds nobody may touch the PC before he invites anybody, and how long everybody stays.
+const PATIENCE: f64 = 180.0
+const STAY: f64 = 300.0
+/// If the PC is locked or asleep he is sure that you are gone, so he needs less patience.
+const SURE: f64 = 60.0
+
+/// What he knows about you when he would like to have guests.
+struct Host {
+    /// You were still there when his last party began, so he waits longer now.
+    patience: f64 = PATIENCE
+    /// Your last touch before that party.
+    tick: u32 = 0
+    /// When you last watched a film.
+    film: f64 = 0.0
+    /// When he last looked around, and your last touch before the PC was locked or fell asleep.
+    seen: u32 = 0, left: Option<u32> = .None
+    /// Until then he doesn't notice you, because you can't see him yet either.
+    blind: f64 = 0.0
+    next: f64 = 0.0
+}
 
 /// Something red that he drinks. A second window covers it with the same picture without red, and
 /// after a moment the colour comes back.
@@ -128,9 +149,6 @@ fn App.touched(a: App) -> bool {
     if a.vlad.mode is .Fall { std.f64.abs(x) <= 17.0 * z && y >= -28.0 * z && y <= 6.0 * z }
     else { std.f64.abs(x) <= 11.0 * z && y >= -24.0 * z && y <= 6.0 * z }
 }
-
-/// The seconds between two moments of Windows' own clock.
-fn secs(from: u32, to: u32) -> f64 { if to > from { (to - from).to_f64() / 1000.0 } else { 0.0 } }
 
 /// Asks Windows what your hands do.
 fn App.watch(mut a: App, was: lmk.win.Point) needs { lmk.win.Win } {
@@ -389,6 +407,55 @@ fn App.heal(mut a: App, holes: u64, all: bool) -> bool needs { lmk.win.Win } {
     found
 }
 
+/// The seconds between two moments of Windows' own clock.
+fn secs(from: u32, to: u32) -> f64 { if to > from { (to - from).to_f64() / 1000.0 } else { 0.0 } }
+
+/// When nobody is there he has guests. When you come back he sits there with his book.
+fn App.host(mut a: App) needs { lmk.win.Win } {
+    if a.now >= a.host.next {
+        a.host.next = a.now + 0.2
+        let ticks = lmk.win.Win.ticks()
+        let locked = lmk.desk.locked()
+        if a.host.left is .None {
+            if locked { a.host.left = .Some(a.hands.tick) }
+            // He looks around all the time, except while the PC sleeps.
+            else if a.host.seen != 0 && secs(a.host.seen, ticks) >= SURE { a.host.left = .Some(a.host.seen) }
+        }
+        a.host.seen = ticks
+        if locked {
+            // Nobody can see it now.
+            if a.sky.party.on { a.sky.party.on = false; a.vlad.tired() }
+            return
+        }
+        let gone = if a.host.left is .Some(tick) { secs(tick, ticks) } else { 0.0 }
+        a.host.left = .None
+        let alone = secs(a.hands.tick, ticks)
+        if !a.sky.party.on && !a.waiting && a.vlad.free() {
+            if gone >= SURE {
+                // You unlock the PC, and they are all still there. The desktop takes a moment to appear.
+                a.host.blind = a.now + 1.8
+                a.host.tick = a.hands.tick
+                a.vlad.revel(a.world, 9.0)
+                a.sky.invite(a.screen, 9.0, a.vlad.rng.next())
+            } else if alone >= a.host.patience && a.now - a.host.film >= a.host.patience && a.hands.tick != a.host.tick {
+                a.host.tick = a.hands.tick
+                a.vlad.sneak()
+                a.sky.invite(a.screen, 0.0 - lmk.vlad.SURE, a.vlad.rng.next())
+            }
+        }
+    }
+    if !a.sky.party.on || a.sky.party.over is .Some(_) { return }
+    if a.now < a.host.blind { a.host.tick = a.hands.tick }
+    let back = a.hands.tick != a.host.tick
+    let since = a.sky.party.t
+    // You are back, or he has something else to do, or everybody is tired.
+    if !back && !a.waiting && since < STAY && (a.vlad.host || a.vlad.mode is .Dance) && a.sky.fits(a.screen) { return }
+    a.sky.party.end()
+    if since >= STAY { a.vlad.tired(); return }
+    a.vlad.caught(a.world, since > 0.0, a.sky.party.arrived > 0)
+    a.host.patience = if since < 6.0 { std.f64.min(a.host.patience * 2.0, 1800.0) } else { std.f64.max(a.host.patience / 2.0, PATIENCE) }
+}
+
 /// The number of whole seconds he has lived, and his longest life.
 fn App.age(a: App) -> u64 { a.vlad.age.to_u64() }
 fn App.save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
@@ -417,6 +484,8 @@ fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
         .Heal => { let _ = a.heal(0, true); a.vlad.tell("Traitor!") }
         .Home => { let _ = a.heal(0, true); a.vlad.leave(a.world) }
     }
+    // He can't look around while the menu is open.
+    a.host.seen = lmk.win.Win.ticks()
 }
 
 /// Reads what the mouse did and what Windows asks.
@@ -520,7 +589,8 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         a.gnaw(dt)
         a.tease(was)
         let flows = a.tend(dt)
-        if a.sky.step(dt, a.waiting, a.glass.window) { flows = true }
+        a.host()
+        let pace = a.sky.step(dt, a.vlad.music(), a.waiting, a.glass.window)
         if a.now >= next_check {
             next_check = a.now + 1.0
             if !a.held() && !a.vlad.hunts() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
@@ -528,11 +598,13 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
             a.world.jokes = if a.world.busy { [] } else { lmk.jokes.about(lmk.desk.front()) }
             // The taskbar and other windows sometimes climb over him.
             a.glass.lift(0)
+            if a.sky.glass.shown { a.sky.glass.lift(a.glass.window) }
+            if a.waiting || lmk.desk.filming() { a.host.film = a.now }
             // Another program can take his window away. Then he must not stay behind unseen.
             if lmk.win.Win.exists(a.glass.window) == 0 { a.vlad.gone = true }
         }
         // A look takes about two frames, so he does it less often while he should move smoothly.
-        let pause = if a.waiting || a.vlad.mode is .Sleep { 0.8 } else if a.held() || a.vlad.hunts() || a.now - a.rode < 0.5 { 0.4 } else { 0.25 }
+        let pause = if a.waiting || a.vlad.mode is .Sleep | .Dance { 0.8 } else if a.held() || a.vlad.hunts() || a.now - a.rode < 0.5 { 0.4 } else { 0.25 }
         if a.now >= next_look { a.look(); next_look = a.now + pause }
         if a.waiting {
             // Nothing he brought along may stay on top of a film.
@@ -561,6 +633,7 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || flows || a.now - a.rode < 0.5 || (a.meal.cup is .Some(_) && a.now >= a.meal.until) { 8 } else if a.now - a.eyed < 0.6 { 16 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
         // A bitten window may move at any time, and its dark copy has to keep up.
         if a.bitten.len() > 0 { ms = std.num.min(ms, if a.rest < 1.0 { 16 } else { 33 }) }
+        ms = std.num.min(ms, pace)
         // Sleeps until something happens, but not longer than this.
         let _ = lmk.win.Win.wait(0, 0, ms, 0x04FF, 4)
     }

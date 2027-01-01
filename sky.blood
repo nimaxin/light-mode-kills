@@ -1,4 +1,4 @@
-/// The whole screen as a stage. It is see-through, clicks go through it, and most of the time it isn't there.
+/// The whole screen as a stage for his bats and his guests. Clicks go through it, and most of the time it isn't there.
 namespace lmk.sky
 
 pub struct Sky {
@@ -9,6 +9,7 @@ pub struct Sky {
     bats: Vec<lmk.bats.Bat> = [], pages: Vec<lmk.red.Photo> = []
     /// The pictures of one beat of their wings.
     beats: Vec<lmk.paint.Figure> = []
+    party: lmk.party.Party = lmk.party.Party { rng: std.rand.seeded(0) }
 }
 
 pub fn Sky.new(screen: u64, title: str) -> Sky needs { lmk.win.Win } {
@@ -37,7 +38,8 @@ fn Sky.cover(mut s: Sky, on: lmk.desk.Screen) {
 /// A bitten window was closed, and `page` is the last picture of it. `over` are the windows in front of it, and
 /// `under` is the window that stays on top. When this returns, the pieces already cover the window.
 pub fn Sky.burst(mut s: Sky, on: lmk.desk.Screen, move page: lmk.red.Photo, over: Vec<lmk.desk.Seen>, under: u64, mut rng: std.rand.Rng) needs { lmk.win.Win } {
-    if page.w <= 0 || page.h <= 0 { return }
+    // His guests stay where they are.
+    if page.w <= 0 || page.h <= 0 || (s.party.on && !s.fits(on)) { return }
     s.cover(on)
     let l = page.l.to_f64()
     let t = page.t.to_f64()
@@ -54,27 +56,40 @@ pub fn Sky.burst(mut s: Sky, on: lmk.desk.Screen, move page: lmk.red.Photo, over
 
 /// Draws everything that is there now. `under` is the window that stays on top.
 fn Sky.paint(mut s: Sky, under: u64) needs { lmk.win.Win } {
-    std.slice.fill(mut s.canvas.dots.view_of_mut(), 0)
+    if s.party.on { s.party.draw(mut s.canvas) } else { std.slice.fill(mut s.canvas.dots.view_of_mut(), 0) }
     lmk.bats.draw(mut s.canvas, s.bats, s.beats, s.pages, s.left, s.top)
     s.glass.put(s.canvas, s.left.to_i64(), s.top.to_i64())
     if !s.glass.shown { s.glass.lift(under); s.glass.show(true) }
 }
 
-/// Lets `dt` seconds pass. `hide` is for a film or a game that fills the screen, and `under` is the window that
-/// stays on top. Returns whether there is something to see.
-pub fn Sky.step(mut s: Sky, dt: f64, hide: bool, under: u64) -> bool needs { lmk.win.Win } {
-    if hide { s.bats = [] }
+/// The party begins in a moment, or it has been going on for `secs` seconds if that is not below zero.
+pub fn Sky.invite(mut s: Sky, on: lmk.desk.Screen, secs: f64, seed: u64) {
+    s.cover(on)
+    s.bats = []
+    s.party = lmk.party.Party.new(s.canvas.w, s.canvas.h, (on.floor - on.t).to_i64(), on.z.to_i64(), std.f64.max(0.0 - secs, 0.0), seed)
+    if secs >= 0.0 { s.party.rush(secs) }
+}
+
+/// Whether it still has the size of this screen.
+pub fn Sky.fits(s: Sky, on: lmk.desk.Screen) -> bool { s.left == on.l && s.top == on.t && s.canvas.w == (on.r - on.l).to_i64() && s.canvas.h == (on.b - on.t).to_i64() }
+
+/// Lets `dt` seconds pass. `music` says how long he has been dancing, if he is. `hide` is for a film or a game that
+/// fills the screen, and `under` is the window that stays on top. Returns after how many milliseconds there is
+/// something new to see.
+pub fn Sky.step(mut s: Sky, dt: f64, music: Option<f64>, hide: bool, under: u64) -> u32 needs { lmk.win.Win } {
+    if hide { s.bats = []; s.party.on = false }
+    s.party.step(dt, music)
     lmk.bats.fly(mut s.bats, dt, s.top, s.z)
     if s.bats.len() == 0 { s.pages = [] }
-    if s.bats.len() == 0 {
+    if s.bats.len() == 0 && !s.party.on {
         if s.glass.shown {
             s.glass.show(false)
             // A picture of the whole screen is large, so he doesn't keep it.
             s.canvas = lmk.paint.Canvas.new(1, 1)
             s.glass.put(s.canvas, 0, 0)
         }
-        return false
+        return 1000
     }
     s.paint(under)
-    true
+    if s.bats.len() > 0 { 8 } else if s.party.over is .Some(_) { 16 } else { 33 }
 }

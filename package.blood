@@ -6,12 +6,12 @@ Package {
     windows: Windows { icon: "vlad.ico", product: "Light Mode Kills", description: "Light Mode Kills" }
     ffi: .Some { value: Ffi {
         symbols: [
-            "AppendMenuW", "CloseClipboard", "CloseHandle", "CreateCompatibleBitmap", "CreateCompatibleDC", "CreateDIBSection", "CreatePolygonRgn", "CreatePopupMenu",
+            "AppendMenuW", "CallNtPowerInformation", "CloseClipboard", "CloseDesktop", "CloseHandle", "CreateCompatibleBitmap", "CreateCompatibleDC", "CreateDIBSection", "CreatePolygonRgn", "CreatePopupMenu",
             "CreateSolidBrush", "CreateWindowExW", "DeleteDC", "DeleteObject", "DestroyMenu", "DestroyWindow", "DispatchMessageW", "DwmGetWindowAttribute", "EmptyClipboard", "FindWindowW",
             "GetAncestor", "GetAsyncKeyState", "GetClassNameW", "GetCursorPos", "GdiFlush", "GetDC", "GetDpiForMonitor", "GetFileVersionInfoSizeW",
             "GetFileVersionInfoW", "GetForegroundWindow", "GetLastInputInfo", "GetLayeredWindowAttributes", "GetModuleHandleW", "GetMonitorInfoW", "GetProcAddress", "GetTickCount", "GetTopWindow",
             "GetWindow", "GetWindowLongPtrW", "GetWindowTextW", "GetWindowThreadProcessId", "InvalidateRect", "IsHungAppWindow", "IsIconic", "IsWindow", "IsWindowVisible", "IsZoomed", "LoadCursorW",
-            "LoadLibraryW", "LocalAlloc", "MagInitialize", "MagSetColorEffect", "MagSetWindowFilterList", "MagSetWindowSource", "MonitorFromPoint", "MsgWaitForMultipleObjectsEx", "OpenClipboard", "OpenProcess", "PeekMessageW", "PostMessageW",
+            "LoadLibraryW", "LocalAlloc", "MagInitialize", "MagSetColorEffect", "MagSetWindowFilterList", "MagSetWindowSource", "MonitorFromPoint", "MsgWaitForMultipleObjectsEx", "OpenClipboard", "OpenInputDesktop", "OpenProcess", "PeekMessageW", "PostMessageW",
             "QueryFullProcessImageNameW", "RegisterClassExW", "ReleaseCapture", "ReleaseDC", "RtlMoveMemory", "SelectObject", "SetCapture", "SetClassLongPtrW", "SetClipboardData",
             "SetDIBits", "SetForegroundWindow", "SetLayeredWindowAttributes", "SetProcessDpiAwarenessContext", "SetStretchBltMode", "SetWindowLongPtrW", "SetWindowPos", "SetWindowRgn", "ShowWindow", "StretchBlt",
             "TrackPopupMenuEx", "UpdateLayeredWindow", "WindowFromPoint", "@indirect"
@@ -19,7 +19,7 @@ Package {
         // "libvcruntime" puts Microsoft's small C runtime inside the .exe, so that it also starts on a PC
         // where nobody installed it. The flag stops Windows from opening a black console window.
         windows: Link {
-            libs: ["kernel32", "user32", "gdi32", "dwmapi", "shcore", "version", "magnification", "libvcruntime"]
+            libs: ["kernel32", "user32", "gdi32", "dwmapi", "shcore", "version", "magnification", "powrprof", "libvcruntime"]
             ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
         }
     } }

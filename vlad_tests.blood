@@ -602,3 +602,63 @@ test "if the window goes away while he bites it, he falls" {
     v.slip("What?")
     assert v.speech() != .Some("What?")
 }
+
+/// Nobody touches anything, so he has fallen asleep.
+fn lonely() -> (World, Vlad) {
+    let w = lit(0.0, 0.0)
+    w.away = true
+    let v = start(400.0)
+    wait(mut v, w, 12.0)
+    assert v.mode is .Sleep
+    (w, v)
+}
+
+test "he looks around, flies to the middle and dances" {
+    let (w, v) = lonely()
+    v.sneak()
+    assert v.speech() == .Some("Are they gone?")
+    wait(mut v, w, SURE - 0.1)
+    assert v.mode is .Idle
+    wait(mut v, w, 5.0)
+    assert v.mode is .Dance && v.music() is .Some(_)
+    assert v.y == w.floor && std.f64.abs(v.x - 960.0) < 5.0 * w.z
+}
+
+test "when you come back he reads, and nobody ever danced" {
+    // All of the screen is white, but first he tells his lie.
+    let w = lit(0.0, 1920.0)
+    let v = start(400.0)
+    v.revel(w, 9.0)
+    assert v.music() == .Some(9.0) && v.x == 960.0
+    wait(mut v, w, 2.0)
+    v.caught(w, true, true)
+    let heard = false
+    for _ in 0..(60.0 * (READS - 0.1)).to_u64() {
+        v.step(w, 1.0 / 60.0)
+        assert v.mode is .Read && v.hp == 100.0
+        if v.speech() == .Some("Ghost? What ghost?") { heard = true }
+    }
+    assert heard
+    wait(mut v, w, 1.0)
+    assert !(v.mode is .Read)
+}
+
+test "he doesn't dance if you come back before the light goes off" {
+    let (w, v) = lonely()
+    v.sneak()
+    wait(mut v, w, 1.0)
+    w.away = false
+    v.caught(w, false, false)
+    assert v.speech() == .Some("Oh. You are still here.")
+    for _ in 0..1200u64 { v.step(w, 1.0 / 60.0); assert !(v.mode is .Dance | .Bat) || v.now - v.flew > 40.0 }
+}
+
+test "while he burns or hangs on the mouse he has no time for guests" {
+    let v = start(400.0)
+    for mode in [Mode.Run, Mode.Held, Mode.Bite, Mode.Sink, Mode.Fall, Mode.Bat, Mode.Ash, Mode.Grave] {
+        v.mode = mode
+        v.sneak()
+        v.revel(lit(0.0, 0.0), 9.0)
+        assert v.mode == mode && !v.host
+    }
+}

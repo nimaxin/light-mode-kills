@@ -94,7 +94,7 @@ pub extern service Win {
     fn version_size(@ptr path: [u16], mut unused: u32) -> u32 = "GetFileVersionInfoSizeW"
     fn version(@ptr path: [u16], unused: u32, size: u32, @ptr mut out: [u8]) -> i32 = "GetFileVersionInfoW"
 
-    // The mouse, the keyboard's last use, and the menu.
+    // The mouse, the keyboard's last use, whether you are there, and the menu.
     fn cursor(mut at: Point) -> i32 = "GetCursorPos"
     fn key(which: i32) -> i16 = "GetAsyncKeyState"
     fn capture(window: u64) -> u64 = "SetCapture"
@@ -103,6 +103,9 @@ pub extern service Win {
     fn set_class(window: u64, which: i32, value: u64) -> u64 = "SetClassLongPtrW"
     fn last_input(mut info: LastInput) -> i32 = "GetLastInputInfo"
     fn ticks() -> u32 = "GetTickCount"
+    fn open_desk(flags: u32, inherit: i32, access: u32) -> u64 = "OpenInputDesktop"
+    fn close_desk(desk: u64) -> i32 = "CloseDesktop"
+    fn power(what: i32, from: u64, size: u32, mut out: u32, room: u32) -> i32 = "CallNtPowerInformation"
     fn menu() -> u64 = "CreatePopupMenu"
     fn add(menu: u64, flags: u32, id: u64, @ptr text: [u16]) -> i32 = "AppendMenuW"
     fn pick(menu: u64, flags: u32, x: i32, y: i32, window: u64, params: u64) -> i32 = "TrackPopupMenuEx"
