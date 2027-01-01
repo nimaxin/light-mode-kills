@@ -1,23 +1,34 @@
 /// A see-through window that shows one picture. He is one, and so is everything he brings along.
 namespace lmk.glass
 
-/// See-through, always on top, not on the taskbar, and never takes the keyboard.
-const LOOKS: u32 = 0x08080088
+/// See-through, not on the taskbar, and never takes the keyboard.
+const LOOKS: u32 = 0x08080080
+/// Always on top.
+const TOP: u32 = 8
 /// Clicks go through it.
 const GHOST: u32 = 0x20
 /// Only a picture, but one that feels the mouse.
 const KIND: u32 = 0x80000100
 
 pub struct Glass {
-    window: u64
+    window: u64, looks: u32
     screen: u64, dc: u64
     bitmap: u64 = 0, bits: u64 = 0, w: i64 = 0, h: i64 = 0
     ghost: bool = false, shown: bool = false
 }
 
-pub fn Glass.new(screen: u64, title: str) -> Glass needs { lmk.win.Win } {
-    let window = lmk.win.Win.create(LOOKS, lmk.win.wide("Static").view_of(), lmk.win.wide(title).view_of(), KIND, 0, 0, 1, 1, 0, 0, 0, 0)
-    Glass { window, screen, dc: lmk.win.Win.memory_dc(screen) }
+/// `top` says whether it is always on top, or lies between other windows.
+pub fn Glass.new(screen: u64, title: str, top: bool) -> Glass needs { lmk.win.Win } {
+    let looks = LOOKS | if top { TOP } else { 0 }
+    let window = lmk.win.Win.create(looks, lmk.win.wide("Static").view_of(), lmk.win.wide(title).view_of(), KIND, 0, 0, 1, 1, 0, 0, 0, 0)
+    Glass { window, looks, screen, dc: lmk.win.Win.memory_dc(screen) }
+}
+
+/// Takes it away for good.
+pub fn Glass.close(g: Glass) needs { lmk.win.Win } {
+    let _ = lmk.win.Win.destroy(g.window)
+    if g.bitmap != 0 { let _ = lmk.win.Win.delete(g.bitmap) }
+    let _ = lmk.win.Win.delete_dc(g.dc)
 }
 
 /// Shows a picture with its top left corner at a place on the screen.
@@ -43,7 +54,7 @@ pub fn Glass.show(mut g: Glass, on: bool) needs { lmk.win.Win } {
 
 /// Lets clicks through, or not.
 pub fn Glass.haunt(mut g: Glass, on: bool) needs { lmk.win.Win } {
-    if g.ghost != on { g.ghost = on; let _ = lmk.win.Win.set_style(g.window, -20, (LOOKS | if on { GHOST } else { 0 }).to_u64()) }
+    if g.ghost != on { g.ghost = on; let _ = lmk.win.Win.set_style(g.window, -20, (g.looks | if on { GHOST } else { 0 }).to_u64()) }
 }
 
 /// Puts it over all other windows, or right under another one.

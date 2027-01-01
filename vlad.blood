@@ -7,6 +7,8 @@ pub enum Mode {
     Idle, Walk, Run, Hide, Read, Sleep, Bat, Fall, Held
     /// He hunts the mouse, and he hangs on it by his teeth.
     Hunt, Bite
+    /// He has sunk his teeth into a light window.
+    Sink
     /// He floats beside something red and drinks it through a straw.
     Drink
     Ash, Grave
@@ -36,9 +38,9 @@ pub struct World {
 }
 
 @derive(Copy, Eq, Show)
-pub enum Kind { Smoke, Spark, Snore, Heart }
+pub enum Kind { Smoke, Spark, Snore, Heart, Blood }
 
-/// A bit of smoke, a spark, a "z" or a heart.
+/// A bit of smoke, a spark, a "z", a heart or a drop of blood.
 @derive(Copy)
 pub struct Bit { x: f64, y: f64, vx: f64, vy: f64, life: f64, size: i64, kind: Kind }
 
@@ -73,6 +75,8 @@ pub struct Vlad {
     angry: bool = false
     /// You carry him past something red.
     thirsty: bool = false
+    /// How long you have held him still in front of a light window.
+    tempted: f64 = 0.0
     /// How much of his drink is gone, from 0 to 1, and how fast that goes. It is 0 until the drink is ready.
     drunk: f64 = 0.0, gulp: f64 = 0.0
     /// The side his drink is on. `deep` is how many dots it is under his mouth if he can't get to the
@@ -87,6 +91,10 @@ pub struct Vlad {
 /// Half of his width and all of his height, in dots of `z`. So is everything that follows.
 const HALF: f64 = 11.0
 const TALL: f64 = 24.0
+/// How high his mouth is above his feet.
+pub const MOUTH: f64 = 12.0
+/// How many seconds his teeth need to get through a window.
+pub const CHEW: f64 = 0.35
 const WALK: f64 = 15.0
 const RUN: f64 = 66.0
 const FLY: f64 = 115.0
@@ -102,7 +110,7 @@ const COOL: f64 = 0.08
 
 const BURN: [str; 9] = ["TOO BRIGHT!", "MY SKIN!", "Who uses light mode?!", "IT BURNS!", "Dark mode! Please!", "Close it! CLOSE IT!", "Aaaaah!", "MY CAPE!", "HELP ME, HUMAN!"]
 const CALM: [str; 4] = ["Ahh, darkness.", "Much better.", "Thank you, human.", "I smell toast. Is it me?"]
-const BORED: [str; 7] = ["Got any blood?", "Only 500 more years.", "No garlic today, please.", "I used to have a castle.", "Nice taskbar. I'll take it.", "I'm thirsty. Carry me to something red.", "Wiggle your mouse at me. I dare you."]
+const BORED: [str; 8] = ["Got any blood?", "Only 500 more years.", "No garlic today, please.", "I used to have a castle.", "Nice taskbar. I'll take it.", "I'm thirsty. Carry me to something red.", "Wiggle your mouse at me. I dare you.", "Hold me in front of something white. I bite it."]
 const NIGHT: [str; 3] = ["My favourite time.", "Still awake? Me too.", "What a lovely night."]
 const MORNING: [str; 2] = ["Close the curtains, please.", "Is it night yet?"]
 const HELD: [str; 4] = ["Put me down!", "I am a COUNT!", "Not the cape!", "Higher!"]
@@ -118,6 +126,8 @@ const LOST: [str; 3] = ["Too fast for me.", "I am 500 years old!", "Next time, m
 const FLUNG: [str; 3] = ["Waaaaah!", "Not the carousel!", "I let goooo!"]
 const SMELLS: [str; 4] = ["Red! Drop me here!", "Ooh! Let go, let go!", "I smell dinner. Drop me!", "Is that blood? Drop me!"]
 const SIPS: [str; 4] = ["Slurp.", "Sluuuurp.", "Glug glug glug.", "Mmmmh."]
+const GROWLS: [str; 4] = ["Grrr! Light mode!", "Let me bite it!", "I can fix this.", "Hold me still. Dinner."]
+const TURNED: [str; 5] = ["One of us.", "Much better.", "Tasty. A bit dry.", "Welcome to the dark side.", "I fixed it."]
 const WAKE: [str; 2] = ["I was not sleeping.", "Hm? What? Blood?"]
 const DRY: [str; 3] = ["Ha! I brought an umbrella.", "Try again, light mode.", "I came prepared this time."]
 const BACK: [str; 3] = ["I am back.", "Death was boring.", "Did you miss me?"]
@@ -142,7 +152,7 @@ pub fn Vlad.speech(v: Vlad) -> Option<str> {
 }
 
 /// Whether he moves enough to need every frame.
-pub fn Vlad.lively(v: Vlad) -> bool { v.bits.len() > 0 || v.heat > HOT || v.now < v.dizzy || v.mode is .Run | .Bat | .Fall | .Held | .Hunt | .Bite | .Drink | .Ash }
+pub fn Vlad.lively(v: Vlad) -> bool { v.bits.len() > 0 || v.heat > HOT || v.now < v.dizzy || v.mode is .Run | .Bat | .Fall | .Held | .Hunt | .Bite | .Sink | .Drink | .Ash }
 
 /// The light on him if he stood at (x, y): beside him counts most, then above him. On a window, its
 /// title bar shines from below, but too little to burn him. `z` is the size of his dots.
@@ -234,21 +244,21 @@ fn Vlad.puff(mut v: Vlad, w: World, n: u64, sparks: bool) {
         })
     }
 }
-fn Vlad.drift(mut v: Vlad, dt: f64) {
-    for b in mut v.bits { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt }
+fn Vlad.drift(mut v: Vlad, w: World, dt: f64) {
+    for b in mut v.bits { if b.kind is .Blood { b.vy += GRAVITY * 0.5 * w.z * dt }; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt }
     v.bits.retain { b => b.life > 0.0 }
 }
 
 /// Lets `dt` seconds pass.
 pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
     v.now += dt
-    v.drift(dt)
+    v.drift(w, dt)
     if v.dead() { v.rest(w, dt); return }
     v.age += dt
     let light = feel(w.light, w.z, v.x, v.y, v.perch != 0)
     if light > FINE { v.sunny = v.now }
     if v.umbrella && v.now - v.sunny > 8.0 && v.mode is .Idle | .Walk { v.umbrella = false; v.tell("No sun. Good.") }
-    if v.shades || v.umbrella { light = 0.0 }
+    if v.shades || v.umbrella || v.mode is .Sink { light = 0.0 }
     v.heat += (light - v.heat) * std.f64.min(1.0, dt * 8.0)
     if v.heat > HOT {
         v.burned = v.now
@@ -267,6 +277,7 @@ pub fn Vlad.step(mut v: Vlad, w: World, dt: f64) {
         .Bat => { v.flap(w, dt); return }
         .Hunt => { v.chase(w, dt); return }
         .Bite => { v.hang(w, dt); return }
+        .Sink => { if v.now >= v.until { v.let_go(w) }; return }
         .Drink => { v.sip(w, dt); return }
         _ => {}
     }
@@ -390,9 +401,10 @@ fn Vlad.land(mut v: Vlad, on: u64) {
     v.vx = 0.0
     v.vy = 0.0
     v.turns = 0.0
+    let thrown = v.spin != 0.0
     v.spin = 0.0
     v.turn(.Idle, 1.5)
-    if v.bounces > 0 { v.say(THROWN, 2.5); v.angry = v.rng.unit() < 0.35 }
+    if v.bounces > 0 { v.say(THROWN, 2.5); v.angry = thrown && v.rng.unit() < 0.35 }
 }
 
 /// He touches the ground, so he tells you how often you hit him in the air.
@@ -580,6 +592,46 @@ fn Vlad.sip(mut v: Vlad, w: World, dt: f64) {
     v.hp = 100.0
     v.glad = v.now
     v.fall(0.0, -40.0 * w.z)
+}
+
+/// Whether there is so much light around him that he wants to do something about it. His sunglasses
+/// don't matter here.
+pub fn Vlad.dazzled(v: Vlad, w: World) -> bool { spot(w.light, w.z, v.x, v.y, false) > 0.4 }
+
+/// You hold him, and `prey` says whether he can reach a light window. Returns true when he can't wait any longer.
+pub fn Vlad.tempt(mut v: Vlad, prey: bool, dt: f64) -> bool {
+    if !prey || !(v.mode is .Held) { v.tempted = 0.0; return false }
+    // Only if you really stop there, and then it is more important than what he said before.
+    if v.tempted < 0.15 && v.tempted + dt >= 0.15 { v.say(GROWLS, 0.0) }
+    v.tempted += dt
+    v.tempted >= 0.9
+}
+/// He sinks his teeth into the window in front of him, and a moment later he lets go.
+pub fn Vlad.sink(mut v: Vlad) {
+    if !(v.mode is .Held) { return }
+    v.tempted = 0.0
+    v.turn(.Sink, 1.9)
+}
+/// His teeth are through.
+pub fn Vlad.bites(v: Vlad) -> bool { v.mode is .Sink && v.now - v.since >= CHEW }
+/// The window is gone, or it is too hard for him.
+pub fn Vlad.slip(mut v: Vlad, text: str) { if v.mode is .Sink { v.fall(0.0, 0.0); v.tell(text) } }
+/// Blood comes out where his teeth are.
+pub fn Vlad.bleed(mut v: Vlad, w: World) {
+    for _ in 0..9u64 {
+        v.bits.push(Bit {
+            x: v.x + v.rng.range_f64(-3.0, 2.0) * w.z, y: v.y - MOUTH * w.z
+            vx: v.rng.range_f64(-28.0, 28.0) * w.z, vy: v.rng.range_f64(-46.0, -6.0) * w.z
+            life: v.rng.range_f64(0.35, 0.75), size: 1, kind: .Blood
+        })
+    }
+}
+/// Dinner is over, and there is one more vampire. He drops down with a little hop.
+fn Vlad.let_go(mut v: Vlad, w: World) {
+    v.hp = 100.0
+    v.glad = v.now + 1.0
+    v.fall(0.0, -70.0 * w.z)
+    v.say(TURNED, 0.0)
 }
 
 /// You tease him with the mouse, so he goes after it.

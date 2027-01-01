@@ -1,7 +1,7 @@
 /// The menu you get when you right-click him. Of course it is dark.
 namespace lmk.menu
 
-pub enum Pick { Nothing, Sunglasses, Copy { grave: u64 }, Home }
+pub enum Pick { Nothing, Sunglasses, Heal, Copy { grave: u64 }, Home }
 
 const GREY: u32 = 1
 const TICK: u32 = 8
@@ -20,12 +20,14 @@ pub fn darken() needs { lmk.win.Win } {
 
 fn add(menu: u64, flags: u32, id: u64, text: str) needs { lmk.win.Win } { let _ = lmk.win.Win.add(menu, flags, id, lmk.win.wide(text).view_of()) }
 
-/// Shows the menu at the mouse and waits for a choice. `news` are the grey lines at the top.
-pub fn open(window: u64, news: Vec<str>, sunglasses: bool, graves: Vec<lmk.life.Grave>) -> Pick needs { lmk.win.Win } {
+/// Shows the menu at the mouse and waits for a choice. `news` are the grey lines at the top, and `bitten`
+/// says how many windows are dark because of him.
+pub fn open(window: u64, news: Vec<str>, sunglasses: bool, bitten: u64, graves: Vec<lmk.life.Grave>) -> Pick needs { lmk.win.Win } {
     let menu = lmk.win.Win.menu()
     for line in news { add(menu, GREY, 0, line) }
     add(menu, LINE, 0, "")
     add(menu, if sunglasses { TICK } else { 0 }, 1, "Sunglasses (light can't hurt him)")
+    if bitten > 0 { add(menu, 0, 3, if bitten == 1 { "Make the bitten window light again" } else { "Make the $bitten bitten windows light again" }) }
     if graves.len() > 0 {
         let yard = lmk.win.Win.menu()
         add(yard, GREY, 0, "Click a grave to copy its picture")
@@ -53,6 +55,7 @@ pub fn open(window: u64, news: Vec<str>, sunglasses: bool, graves: Vec<lmk.life.
         0 => .Nothing
         1 => .Sunglasses
         2 => .Home
+        3 => .Heal
         n => .Copy { grave: (n - 100).to_u64() }
     }
 }

@@ -14,6 +14,8 @@ namespace lmk.win
 @repr(C) @derive(Copy) pub struct Msg { window: u64 = 0, message: u32 = 0, pad: u32 = 0, w: u64 = 0, l: u64 = 0, time: u32 = 0, x: i32 = 0, y: i32 = 0, more: u32 = 0 }
 /// MONITORINFO: the whole screen, and the part the taskbar leaves free.
 @repr(C) @derive(Copy) pub struct Monitor { size: u32 = 40, l: i32 = 0, t: i32 = 0, r: i32 = 0, b: i32 = 0, free_l: i32 = 0, free_t: i32 = 0, free_r: i32 = 0, free_b: i32 = 0, flags: u32 = 0 }
+/// WNDCLASSEXW: a kind of window. `name` is the address of a text, and `run` that of a function.
+@repr(C) @derive(Copy) pub struct Class { size: u32 = 80, style: u32 = 0, run: u64 = 0, extra: i32 = 0, more: i32 = 0, program: u64 = 0, icon: u64 = 0, cursor: u64 = 0, brush: u64 = 0, menu: u64 = 0, name: u64 = 0, small: u64 = 0 }
 /// LASTINPUTINFO.
 @repr(C) @derive(Copy) pub struct LastInput { size: u32 = 8, tick: u32 = 0 }
 
@@ -22,6 +24,7 @@ pub extern service Win {
     fn aware(context: u64) -> i32 = "SetProcessDpiAwarenessContext"
     fn create(ex: u32, @ptr class: [u16], @ptr title: [u16], style: u32, x: i32, y: i32, w: i32, h: i32, parent: u64, menu: u64, instance: u64, extra: u64) -> u64 = "CreateWindowExW"
     fn exists(window: u64) -> i32 = "IsWindow"
+    fn destroy(window: u64) -> i32 = "DestroyWindow"
     fn show(window: u64, how: i32) -> i32 = "ShowWindow"
     fn place(window: u64, after: u64, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32 = "SetWindowPos"
     fn layer(window: u64, screen: u64, at: Point, size: Point, source: u64, start: Point, key: u32, blend: Blend, flags: u32) -> i32 = "UpdateLayeredWindow"
@@ -39,13 +42,31 @@ pub extern service Win {
     fn bitmap(dc: u64, w: i32, h: i32) -> u64 = "CreateCompatibleBitmap"
     fn select(dc: u64, thing: u64) -> u64 = "SelectObject"
     fn delete(thing: u64) -> i32 = "DeleteObject"
+    fn delete_dc(dc: u64) -> i32 = "DeleteDC"
     fn put(dc: u64, bitmap: u64, first: u32, lines: u32, @ptr dots: [u32], head: Head, usage: u32) -> i32 = "SetDIBits"
     // Straight to and from the memory of a picture made by `section`.
     fn write(to: u64, @ptr from: [u32], bytes: u64) = "RtlMoveMemory"
     fn read(@ptr mut to: [u32], from: u64, bytes: u64) = "RtlMoveMemory"
     fn finish() -> i32 = "GdiFlush"
+    // Memory that stays where it is.
+    fn keep(flags: u32, bytes: u64) -> u64 = "LocalAlloc"
+    fn write_text(to: u64, @ptr from: [u16], bytes: u64) = "RtlMoveMemory"
     fn stretch(to: u64, x: i32, y: i32, w: i32, h: i32, source: u64, sx: i32, sy: i32, sw: i32, sh: i32, how: u32) -> i32 = "StretchBlt"
     fn stretch_mode(dc: u64, mode: i32) -> i32 = "SetStretchBltMode"
+
+    // A red window with a lens in it. The lens belongs to Windows' own magnifier, and it can show a part
+    // of the screen in other colours.
+    fn register(class: Class) -> u16 = "RegisterClassExW"
+    fn program(name: u64) -> u64 = "GetModuleHandleW"
+    fn brush(colour: u32) -> u64 = "CreateSolidBrush"
+    fn solid(window: u64, key: u32, solid: u8, flags: u32) -> i32 = "SetLayeredWindowAttributes"
+    fn outline(@ptr points: [i32], count: i32, mode: i32) -> u64 = "CreatePolygonRgn"
+    fn shape(window: u64, form: u64, redraw: i32) -> i32 = "SetWindowRgn"
+    fn lenses() -> i32 = "MagInitialize"
+    fn lens_over(lens: u64, part: Rect) -> i32 = "MagSetWindowSource"
+    fn lens_colours(lens: u64, @ptr matrix: [f32]) -> i32 = "MagSetColorEffect"
+    fn lens_without(lens: u64, how: u32, count: i32, @ptr windows: [u64]) -> i32 = "MagSetWindowFilterList"
+    fn repaint(window: u64, part: u64, erase: i32) -> i32 = "InvalidateRect"
 
     // Screens and other windows.
     fn monitor(move at: Point, else_which: u32) -> u64 = "MonitorFromPoint"
@@ -63,6 +84,7 @@ pub extern service Win {
     fn set_style(window: u64, which: i32, value: u64) -> u64 = "SetWindowLongPtrW"
     fn bounds(window: u64, what: u32, mut rect: Rect, size: u32) -> i32 = "DwmGetWindowAttribute"
     fn cloaked(window: u64, what: u32, mut value: u32, size: u32) -> i32 = "DwmGetWindowAttribute"
+    fn hung(window: u64) -> i32 = "IsHungAppWindow"
     fn class(window: u64, @ptr mut out: [u16], room: i32) -> i32 = "GetClassNameW"
     fn title(window: u64, @ptr mut out: [u16], room: i32) -> i32 = "GetWindowTextW"
     fn owner(window: u64, mut pid: u32) -> u32 = "GetWindowThreadProcessId"
@@ -88,7 +110,8 @@ pub extern service Win {
     fn front() -> u64 = "GetForegroundWindow"
     fn set_front(window: u64) -> i32 = "SetForegroundWindow"
     fn library(@ptr name: [u16]) -> u64 = "LoadLibraryW"
-    fn address(library: u64, name: u64) -> u64 = "GetProcAddress"
+    fn address(library: u64, number: u64) -> u64 = "GetProcAddress"
+    fn address_of(library: u64, @ptr name: [u8]) -> u64 = "GetProcAddress"
     @indirect fn call_with(function: u64, value: i32) -> i32
 
     // The clipboard.

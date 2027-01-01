@@ -221,7 +221,7 @@ fn pose(v: lmk.vlad.Vlad, w: lmk.vlad.World) -> Pose {
         .Hide => Pose { face: .Peek, arms: .Hide }
         .Read => Pose { face: if ms / 1300 % 2 == 0 { .Read } else { .ReadOn }, arms: .Book }
         .Sleep => Pose { face: .Sleep }
-        .Bite => Pose { face: .Bite, legs: .Run, arms: .Grip, other: ms / 220 % 2 == 0 }
+        .Bite | .Sink => Pose { face: .Bite, legs: .Run, arms: .Grip, other: ms / 220 % 2 == 0 }
         .Drink if v.y >= w.floor && v.x != v.to_x => walking(ms, back)
         .Drink => Pose { face: if v.gulp > 0.0 && ms % 1900 < 700 { .Happy } else { .Side }, back }
         _ => {
@@ -329,6 +329,7 @@ fn Canvas.bit(mut c: Canvas, b: lmk.vlad.Bit, x: i64, y: i64, z: i64) {
         .Snore => { let s = letters(z); c.text("z", x + s, y + s, s, INK); c.text("z", x, y, s, PAPER) }
         .Heart => { c.picture(lmk.art.HEART, x, y, letters(z), false, c.h, 0) }
         .Smoke => { c.rect(x, y, b.size * z, b.size * z, faded(GREY, if b.life > 0.25 { 230 } else { 115 })) }
+        .Blood => { c.rect(x, y, b.size * z, b.size * z, faded(RED, if b.life > 0.2 { 255 } else { 150 })) }
         .Spark => { c.rect(x, y, b.size * z, b.size * z, faded(if b.life > 0.5 { YELLOW } else { ORANGE }, if b.life > 0.25 { 230 } else { 115 })) }
     }
 }
@@ -379,6 +380,19 @@ fn Canvas.bubble(mut c: Canvas, text: str, x: i64, y: i64, up: i64, z: i64, ceil
     }
 }
 
+/// What he leaves behind in a window: two holes, as far apart as his teeth. All of it feels the mouse,
+/// also where you see through.
+pub fn holes(z: i64) -> Canvas {
+    let c = Canvas.new(HOLES_WIDE * z, HOLES_HIGH * z)
+    std.slice.fill(mut c.dots.view_of_mut(), 0x01000000)
+    let f = Figure.new()
+    f.add(lmk.art.HOLES, FEET - HEAD - 2 * HOLES_HIGH, false, 0)
+    c.figure(f, HOLES_WIDE / 2 * z, HOLES_HIGH * z, z, 0, HOLES_HIGH * z)
+    c
+}
+pub const HOLES_WIDE: i64 = 14
+pub const HOLES_HIGH: i64 = 11
+
 /// Draws him on an empty canvas whose top left corner is at (left, top) of the screen.
 pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64, top: i64, says: Option<str>) {
     std.slice.fill(mut c.dots.view_of_mut(), 0)
@@ -392,17 +406,18 @@ pub fn Canvas.vlad(mut c: Canvas, v: lmk.vlad.Vlad, w: lmk.vlad.World, left: i64
     let hot = v.heat > lmk.vlad.HOT && !v.dead()
     let bat = v.mode is .Bat || (v.mode is .Hunt && v.now >= v.until)
     let grown = std.f64.clamp((v.now - v.since) / 0.5, 0.0, 1.0)
-    let dry = v.umbrella && !(bat || hot || v.mode is .Hide | .Bite | .Ash | .Grave)
+    let dry = v.umbrella && !(bat || hot || v.mode is .Hide | .Bite | .Sink | .Ash | .Grave)
     if bat || v.dead() {
         let f = if bat { flying(v.now, v.shades) } else if v.mode is .Ash { ashes(v.now - v.since) } else { grave(grown) }
         f.outline()
         if !bat { c.rect(x - 11 * z, y, 22 * z, z, faded(0xFF0A0519, 90)) }
         c.figure(f, x, y, z, 0, if bat { y + z } else { y })
     } else {
-        let shake = if hot { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
+        // A window is hard to bite, so he trembles until his teeth are in.
+        let shake = if hot || (v.mode is .Sink && v.now - v.since < lmk.vlad.CHEW) { (v.now * 40.0).to_i64() % 3 - 1 } else { 0 }
         // When he reads he sits down behind the edge, so you see more of your screen.
         let feet = y + if v.mode is .Read { (grown * 5.0).to_i64() * z } else { 0 }
-        let floats = v.mode is .Fall | .Held | .Bite || (v.mode is .Drink && v.y < w.floor)
+        let floats = v.mode is .Fall | .Held | .Bite | .Sink || (v.mode is .Drink && v.y < w.floor)
         // In the air you see the light line under his shoes too.
         let ground = if floats { y + 2 * z } else { y }
         if !floats { c.rect(x - 9 * z, y, 18 * z, z, faded(0xFF0A0519, 90)) }

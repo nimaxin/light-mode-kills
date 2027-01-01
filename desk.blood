@@ -38,6 +38,12 @@ pub fn bounds(window: u64) -> Option<(f64, f64, f64, f64)> needs { lmk.win.Win }
     .Some((r.l.to_f64(), r.t.to_f64(), r.r.to_f64(), r.b.to_f64()))
 }
 
+/// Whether Windows hides a window although it is open. It may be on another virtual desktop, for example.
+pub fn cloaked(window: u64) -> bool needs { lmk.win.Win } {
+    let hidden: u32 = 0
+    lmk.win.Win.cloaked(window, DWM_CLOAKED, mut hidden, 4) == 0 && hidden != 0
+}
+
 fn class_of(window: u64) -> str needs { lmk.win.Win } {
     let name: [u16; 128] = [0; 128]
     let len = lmk.win.Win.class(window, mut name, 128)
@@ -64,10 +70,8 @@ pub fn windows(mine: u64) -> Vec<Seen> needs { lmk.win.Win } {
     // Windows can close while we look, so don't trust the list to end.
     for _ in 0..4000u64 {
         if w == 0 { break }
-        let hidden: u32 = 0
         if w != mine && lmk.win.Win.visible(w) != 0 && lmk.win.Win.minimised(w) == 0
-            && lmk.win.Win.style(w, EX_STYLE) & GHOST == 0 && !airy(w)
-            && (lmk.win.Win.cloaked(w, DWM_CLOAKED, mut hidden, 4) != 0 || hidden == 0) {
+            && lmk.win.Win.style(w, EX_STYLE) & GHOST == 0 && !airy(w) && !cloaked(w) {
             if bounds(w) is .Some(at) {
                 if at.2 - at.0 >= 40.0 && at.3 - at.1 >= 30.0 {
                     if !desktop(w) { out.push(Seen { id: w, l: at.0, t: at.1, r: at.2, b: at.3, maximised: lmk.win.Win.maximised(w) != 0 }) }

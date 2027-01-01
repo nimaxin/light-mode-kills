@@ -166,3 +166,19 @@ test "the bat fits under what he says, and his wings beat" {
     }
     assert tops[0] < tops[1] && tops[1] == tops[3] && tops[2] <= tops[1]
 }
+
+test "you can see both holes, and the mouse feels all of them" {
+    for z in [2i64, 3, 4, 5, 6] {
+        let c = holes(z)
+        assert c.w == HOLES_WIDE * z && c.h == HOLES_HIGH * z
+        let left: i64 = 0
+        let right: i64 = 0
+        for i in 0..c.dots.len() {
+            assert c.dots[i] >> 24 > 0
+            if c.dots[i] >> 24 == 255 { if i.to_i64() % c.w < c.w / 2 { left += 1 } else { right += 1 } }
+        }
+        assert left > 12 * z * z && right > 12 * z * z
+        // There is room around them, so you don't have to hit them exactly.
+        for x in 0..c.w { assert c.dots[x.to_u64()] >> 24 == 1 }
+    }
+}

@@ -520,3 +520,85 @@ test "takes a walk in the sun under his umbrella" {
     assert walked > 100.0
     assert v.hp == 100.0
 }
+
+test "hold him still in front of a light window, and he bites it" {
+    let w = lit(0.0, 1920.0)
+    let v = start(900.0)
+    v.grab()
+    v.drag(w, 900.0, 600.0)
+    assert v.dazzled(w) && !v.dazzled(lit(0.0, 0.0))
+    // Without a window there is nothing to bite, and if you move him he has to start again.
+    for _ in 0..50u64 { assert !v.tempt(true, 1.0 / 60.0) }
+    for _ in 0..90u64 { assert !v.tempt(false, 1.0 / 60.0) }
+    let held: u64 = 0
+    while !v.tempt(true, 1.0 / 60.0) { held += 1; v.step(w, 1.0 / 60.0) }
+    assert held > 30 && held < 90
+    v.sink()
+    assert v.mode is .Sink
+    let hp = v.hp
+    wait(mut v, w, CHEW - 0.1)
+    assert !v.bites()
+    wait(mut v, w, 0.2)
+    assert v.bites()
+    wait(mut v, w, 1.0)
+    // With his eyes closed the light can't hurt him.
+    assert v.mode is .Sink && v.hp >= hp
+    wait(mut v, w, 1.0)
+    assert v.mode is .Fall && v.hp > 95.0
+    assert v.speech() is .Some(_)
+}
+
+test "he growls as soon as you hold him still, whatever he said before" {
+    let w = lit(0.0, 1920.0)
+    let v = start(900.0)
+    v.grab()
+    v.drag(w, 900.0, 600.0)
+    v.tell("Put me down!")
+    // On the way past a window he only looks at it.
+    for _ in 0..6u64 { assert !v.tempt(true, 1.0 / 60.0) }
+    assert !v.tempt(false, 1.0 / 60.0)
+    assert v.speech() == .Some("Put me down!")
+    for _ in 0..12u64 { assert !v.tempt(true, 1.0 / 60.0) }
+    assert v.speech() is .Some(_) && v.speech() != .Some("Put me down!")
+    // Once is enough.
+    v.tell("Hm.")
+    for _ in 0..30u64 { assert !v.tempt(true, 1.0 / 60.0) }
+    assert v.speech() == .Some("Hm.")
+}
+
+test "a hard throw can make him angry, but his dinner doesn't" {
+    let w = lit(0.0, 0.0)
+    let angry: u64 = 0
+    for seed in 1..61u64 {
+        for thrown in [true, false] {
+            let v = Vlad.new(900.0, w.floor, seed)
+            v.grab()
+            v.drag(w, 900.0, 300.0)
+            if thrown { v.drop(w, 900.0, -500.0) } else { v.sink() }
+            for _ in 0..900u64 {
+                v.step(w, 1.0 / 60.0)
+                if !(v.mode is .Fall | .Sink) { break }
+            }
+            assert v.y == w.floor && v.bounces > 0
+            if v.angry { assert thrown; angry += 1 }
+        }
+    }
+    assert angry > 8 && angry < 40
+}
+
+test "if the window goes away while he bites it, he falls" {
+    let w = lit(0.0, 0.0)
+    let v = start(900.0)
+    v.sink()
+    assert v.mode is .Idle
+    v.grab()
+    v.drag(w, 900.0, 600.0)
+    v.sink()
+    v.slip("Hey! I was eating that!")
+    assert v.mode is .Fall
+    wait(mut v, w, 2.0)
+    assert v.y == w.floor
+    // Somebody who doesn't bite has nothing to let go of.
+    v.slip("What?")
+    assert v.speech() != .Some("What?")
+}

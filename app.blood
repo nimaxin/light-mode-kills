@@ -31,7 +31,19 @@ struct App {
     /// When the window under him last moved, and when the mouse last moved beside him.
     rode: f64 = -9.0, eyed: f64 = -9.0
     meal: Meal
+    /// The window he has his teeth in, and all the windows he has bitten.
+    prey: Prey = Prey {}, bitten: Vec<lmk.bite.Bitten> = []
+    /// Whether this Windows can show a window in dark colours. He finds out when he wants to bite for the first time.
+    sharp: Option<bool> = .None
+    /// The bitten window that may look again now.
+    turn: u64 = 0
+    /// How many seconds ago you last touched the mouse or the keyboard.
+    rest: f64 = 0.0
 }
+
+/// A light window, and where his mouth is on it, seen from its top left corner.
+@derive(Copy)
+struct Prey { window: u64 = 0, x: f64 = 0.0, y: f64 = 0.0, done: bool = false }
 
 /// Something red that he drinks. A second window covers it with the same picture without red, and
 /// after a moment the colour comes back.
@@ -114,14 +126,17 @@ fn App.touched(a: App) -> bool {
     else { std.f64.abs(x) <= 11.0 * z && y >= -24.0 * z && y <= 6.0 * z }
 }
 
+/// The seconds between two moments of Windows' own clock.
+fn secs(from: u32, to: u32) -> f64 { if to > from { (to - from).to_f64() / 1000.0 } else { 0.0 } }
+
 /// Asks Windows what your hands do.
 fn App.watch(mut a: App, was: lmk.win.Point) needs { lmk.win.Win } {
     let input = lmk.win.LastInput {}
     let _ = lmk.win.Win.last_input(mut input)
     a.hands.watch(a.now, a.mouse.x != was.x || a.mouse.y != was.y, input.tick, lmk.win.Win.key(1) < 0 || lmk.win.Win.key(2) < 0)
     a.world.busy = a.hands.busy(a.now)
-    let ticks = lmk.win.Win.ticks()
-    a.world.away = ticks > input.tick && ticks - input.tick > 120000
+    a.rest = secs(input.tick, lmk.win.Win.ticks())
+    a.world.away = a.rest > 120.0
 }
 
 /// You can tease him with the mouse. Then he hunts it.
@@ -278,6 +293,78 @@ fn App.drop(mut a: App) needs { lmk.win.Win } {
     a.vlad.drop(a.world, a.throw_x, a.throw_y)
 }
 
+/// The window that he could bite from where you hold him.
+fn App.near(a: App) -> Option<Prey> {
+    let z = a.world.z
+    let x = a.vlad.x
+    let y = a.vlad.y - lmk.vlad.MOUTH * z
+    for w in a.desk {
+        if x < w.l || x >= w.r || y < w.t || y >= w.b { continue }
+        // Only the one in front counts. It must be large enough for a good bite, and nobody bites twice.
+        if w.r - w.l < 50.0 * z || w.b - w.t < 30.0 * z { return .None }
+        for b in a.bitten { if b.window == w.id { return .None } }
+        return .Some(Prey { window: w.id, x: std.f64.clamp(x - w.l, 8.0 * z, w.r - w.l - 8.0 * z), y: std.f64.clamp(y - w.t, 5.0 * z, w.b - w.t - 9.0 * z) })
+    }
+    .None
+}
+
+/// Hold him still in front of a light window, and he bites it. Then it is a vampire too: it turns dark.
+fn App.gnaw(mut a: App, dt: f64) needs { lmk.win.Win } {
+    let z = a.world.z
+    if a.held() {
+        let still = std.f64.hypot(a.throw_x, a.throw_y) < 45.0 * z && a.vlad.y < a.world.floor - 6.0 * z
+        let prey: Option<Prey> = if still && !a.vlad.thirsty && a.vlad.dazzled(a.world) { a.near() } else { .None }
+        if a.vlad.tempt(prey is .Some(_), dt) {
+            if prey is .Some(p) { a.prey = p }
+            let _ = lmk.win.Win.uncapture()
+            a.vlad.sink()
+        }
+        // This takes a moment, and by now you already see that he growls.
+        if a.vlad.tempted > 0.25 && a.sharp is .None { a.sharp = .Some(lmk.bite.sharpen()) }
+    }
+    if !(a.vlad.mode is .Sink) { return }
+    let at: Option<(f64, f64, f64, f64)> = if lmk.win.Win.minimised(a.prey.window) == 0 { lmk.desk.bounds(a.prey.window) } else { .None }
+    if at is .Some(w) {
+        // He hangs on the window, so he goes where it goes.
+        a.vlad.x = w.0 + a.prey.x
+        a.vlad.y = w.1 + a.prey.y + lmk.vlad.MOUTH * z
+        if a.prey.done || !a.vlad.bites() { return }
+        a.prey.done = true
+        if a.sharp == .Some(true) {
+            if lmk.bite.Bitten.new(a.prey.window, a.prey.x.to_i64(), a.prey.y.to_i64(), z.to_i64(), a.glass.screen, [a.glass.window, a.meal.glass.window], mut a.vlad.rng) is .Some(b) {
+                a.vlad.bleed(a.world)
+                a.bitten.push(b)
+                return
+            }
+        }
+        a.vlad.slip("Ouch. Too hard.")
+    } else { a.vlad.slip("Hey! I was eating that!") }
+}
+
+/// Looks after the windows that he has bitten. Returns whether the dark is still on its way in one of them.
+fn App.tend(mut a: App, dt: f64) -> bool needs { lmk.win.Win } {
+    let flows = false
+    // They take turns, or he would have to wait for every single one of them.
+    a.turn = if a.turn + 1 < a.bitten.len() { a.turn + 1 } else { 0 }
+    let i: u64 = 0
+    while i < a.bitten.len() {
+        if a.bitten[i].step(dt, a.waiting, i == a.turn) is .Nothing {
+            if !(a.bitten[i].stage is .Dark) { flows = true }
+            i += 1
+            continue
+        }
+        a.bitten[i].close()
+        let _ = (try a.bitten.remove(i)).is_ok()
+    }
+    flows
+}
+/// Gives a window back its light if the mouse is on the holes in it, or all windows if `all` is set.
+fn App.heal(mut a: App, holes: u64, all: bool) -> bool needs { lmk.win.Win } {
+    let found = false
+    for b in mut a.bitten { if all || b.holes.window == holes { b.heal(); found = true } }
+    found
+}
+
 /// The number of whole seconds he has lived, and his longest life.
 fn App.age(a: App) -> u64 { a.vlad.age.to_u64() }
 fn App.save(mut a: App) needs { std.sys.Env, std.sys.Fs } {
@@ -292,7 +379,7 @@ fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
     let age = if a.vlad.dead() { 0 } else { a.age() }
     let news: Vec<str> = [if a.vlad.dead() { "Dead. But not for long." } else { "Alive for ${lmk.life.span(age)}" }, "Longest life: ${lmk.life.span(std.num.max(a.life.record, age))}"]
     if a.vlad.best > 2 { news.push("Best juggling: ${a.vlad.best} hits") }
-    match lmk.menu.open(a.glass.window, news, a.vlad.shades, a.life.graves) {
+    match lmk.menu.open(a.glass.window, news, a.vlad.shades, a.bitten.len(), a.life.graves) {
         .Nothing => {}
         .Sunglasses => {
             a.vlad.shades = !a.vlad.shades
@@ -303,7 +390,8 @@ fn App.menu(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
             let ok = grave < a.life.graves.len() && lmk.card.copy(lmk.card.draw(a.life.graves[grave]), a.glass.window)
             a.tell(if ok { "Copied! Now paste it." } else { "That didn't work. Try again." })
         }
-        .Home => { a.vlad.leave(a.world) }
+        .Heal => { let _ = a.heal(0, true); a.vlad.tell("Traitor!") }
+        .Home => { let _ = a.heal(0, true); a.vlad.leave(a.world) }
     }
 }
 
@@ -315,7 +403,8 @@ fn App.listen(mut a: App) needs { lmk.win.Win, std.sys.Env, std.sys.Fs } {
         match msg.message {
             // The left button goes down, or down again quickly.
             0x201 | 0x203 => {
-                if a.touched() && a.vlad.mode is .Fall { a.poke(); let _ = lmk.win.Win.capture(a.glass.window) }
+                if a.heal(msg.window, false) { if !a.vlad.dead() { a.vlad.tell("Traitor!") } }
+                else if a.touched() && a.vlad.mode is .Fall { a.poke(); let _ = lmk.win.Win.capture(a.glass.window) }
                 else if a.touched() && !a.vlad.dead() && !a.vlad.leaving {
                     a.throw_x = 0.0
                     a.throw_y = 0.0
@@ -350,12 +439,12 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
     let first = lmk.win.Win.find(lmk.win.wide("Static").view_of(), lmk.win.wide(TITLE).view_of())
     if first != 0 { let _ = lmk.win.Win.post(first, HELLO, 0, 0); return }
     let screen_dc = lmk.win.Win.dc(0)
-    let glass = lmk.glass.Glass.new(screen_dc, TITLE)
+    let glass = lmk.glass.Glass.new(screen_dc, TITLE, true)
     if glass.window == 0 { return }
     // A hand instead of an arrow.
     let _ = lmk.win.Win.set_class(glass.window, -12, lmk.win.Win.load_cursor(0, 32649))
     lmk.menu.darken()
-    let meal = Meal { glass: lmk.glass.Glass.new(screen_dc, "$TITLE (drink)") }
+    let meal = Meal { glass: lmk.glass.Glass.new(screen_dc, "$TITLE (drink)", true) }
     meal.glass.haunt(true)
 
     let mouse = lmk.win.Point {}
@@ -403,7 +492,9 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         a.listen()
         a.watch(was)
         a.carry(was, dt)
+        a.gnaw(dt)
         a.tease(was)
+        let flows = a.tend(dt)
         if a.now >= next_check {
             next_check = a.now + 1.0
             if !a.held() && !a.vlad.hunts() { a.settle(lmk.desk.screen_at(a.vlad.x, a.vlad.y - 2.0 * a.world.z)) }
@@ -441,7 +532,9 @@ pub fn run() needs { lmk.win.Win, std.sys.Clock, std.sys.Env, std.sys.Fs, std.Un
         }
         a.glass.show(!a.waiting)
         if a.now >= next_save { next_save = a.now + 60.0; a.save() }
-        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || a.now - a.rode < 0.5 || (a.meal.cup is .Some(_) && a.now >= a.meal.until) { 8 } else if a.now - a.eyed < 0.6 { 16 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
+        let ms: u32 = if a.waiting { 400 } else if a.vlad.lively() || flows || a.now - a.rode < 0.5 || (a.meal.cup is .Some(_) && a.now >= a.meal.until) { 8 } else if a.now - a.eyed < 0.6 { 16 } else if a.vlad.mode is .Sleep { 60 } else if a.vlad.mode is .Walk { 28 } else if a.vlad.perch != 0 { 45 } else { 90 }
+        // A bitten window may move at any time, and its dark copy has to keep up.
+        if a.bitten.len() > 0 { ms = std.num.min(ms, if a.rest < 1.0 { 16 } else { 33 }) }
         // Sleeps until something happens, but not longer than this.
         let _ = lmk.win.Win.wait(0, 0, ms, 0x04FF, 4)
     }

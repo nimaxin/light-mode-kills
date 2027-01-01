@@ -1,0 +1,244 @@
+/// Windows that he has bitten. Each one gets a dark copy of itself on top, and two holes where his teeth
+/// were. The window itself never changes, so a click on the holes brings it back as it was.
+namespace lmk.bite
+
+/// How the dark comes: in stripes that run down like blood, some of them faster than others.
+@derive(Copy)
+pub struct Drip { fall: f64, late: f64, wet: f64 }
+
+/// How wide a stripe is, in dots of `z`.
+const STRIPE: i64 = 3
+/// How many seconds the dark takes to get to the side that is furthest away, and up to the top.
+const ACROSS: f64 = 0.75
+const UP: f64 = 0.45
+
+/// The part of a window that is dark already. Both shapes are outlines, as x and y in turn. The dark one is
+/// what he has done so far, and the wet one reaches a little lower. What sticks out below is red.
+pub struct Flow { dark: Vec<i32>, wet: Vec<i32>, done: bool }
+
+/// One drip for each stripe of a window that is `w` dots wide.
+pub fn drips(w: i64, z: i64, mut rng: std.rand.Rng) -> Vec<Drip> {
+    let out: Vec<Drip> = []
+    for _ in 0..w / (STRIPE * z) + 1 { out.push(Drip { fall: rng.range_f64(0.6, 1.5), late: rng.range_f64(0.0, 0.14), wet: rng.range_f64(3.0, 12.0) * z.to_f64() }) }
+    out
+}
+
+/// A window of `w` by `h` dots, `t` seconds after his teeth got in at (x, y).
+pub fn flow(drips: Vec<Drip>, w: i64, h: i64, x: i64, y: i64, t: f64, z: i64) -> Flow {
+    let stripe = STRIPE * z
+    let side = std.num.max(std.num.max(x, w - x), 1).to_f64() / ACROSS
+    let out = Flow { dark: [], wet: [], done: true }
+    let low: Vec<(i64, i64, i64)> = []
+    let wet: Vec<(i64, i64, i64)> = []
+    // How many stripes there are up to the last one that has started.
+    let started: u64 = 0
+    for i in 0..drips.len() {
+        let l = i.to_i64() * stripe
+        if l >= w { break }
+        let r = std.num.min(l + stripe, w)
+        let age = t - std.num.max(std.num.max(l - x, x - r), 0).to_f64() / side - drips[i].late
+        if age <= 0.0 {
+            out.done = false
+            // One that is late between two others is there already, but it has no height.
+            if low.len() > 0 { low.push((l, y, y)); wet.push((l, y, y)) }
+            continue
+        }
+        let top = std.num.max(y - (age / UP * y.to_f64()).to_i64(), 0)
+        let down = y + ((0.3 * age + 0.7 * age * age) * drips[i].fall * (h - y).to_f64()).to_i64()
+        if top > 0 || down < h { out.done = false }
+        low.push((l, top, std.num.min(down, h)))
+        wet.push((l, top, std.num.min(down + (drips[i].wet * std.f64.min(age * 3.0, 1.0)).to_i64(), h)))
+        started = low.len()
+    }
+    low.truncate(started)
+    wet.truncate(started)
+    out.dark = outline(low, stripe, w)
+    out.wet = outline(wet, stripe, w)
+    out
+}
+
+/// Goes along the tops of all stripes and back along their ends.
+fn outline(stripes: Vec<(i64, i64, i64)>, wide: i64, w: i64) -> Vec<i32> {
+    let out: Vec<i32> = []
+    for s in stripes { for p in [(s.0, s.1), (std.num.min(s.0 + wide, w), s.1)] { out.push(p.0.to_i32()); out.push(p.1.to_i32()) } }
+    for k in 0..stripes.len() {
+        let s = stripes[stripes.len() - 1 - k]
+        for p in [(std.num.min(s.0 + wide, w), s.2), (s.0, s.2)] { out.push(p.0.to_i32()); out.push(p.1.to_i32()) }
+    }
+    out
+}
+
+/// What a bitten window is doing.
+@derive(Copy, Eq, Show)
+pub enum Stage { Spreading, Dark, Healing }
+/// What has happened to it since the last time.
+@derive(Copy, Eq, Show)
+pub enum News { Nothing, Healed, Closed }
+
+/// A window that he has bitten, and what lies on top of it: a red window that lets clicks through, in
+/// that a lens which shows the window below it in dark colours, and over both the two holes.
+pub struct Bitten {
+    window: u64
+    cover: u64, lens: u64, holes: lmk.glass.Glass
+    place: lmk.win.Rect
+    /// Where his teeth were, seen from the top left corner of the window.
+    x: i64, y: i64, z: i64
+    drips: Vec<Drip> = [], rng: std.rand.Rng
+    stage: Stage = Stage.Spreading, t: f64 = 0.0
+    /// A minimised window takes the dark along. `missing` says for how many seconds you couldn't see it.
+    shown: bool = false, missing: f64 = 0.0
+}
+
+const KIND: str = "Light Mode Kills (bite)"
+/// Dark and light change places, but red stays red and blue stays blue.
+const SAME: f32 = 0.303
+const OTHER: f32 = -0.607
+const COLOURS: [f32; 25] = [
+    SAME, OTHER, OTHER, 0.0, 0.0
+    OTHER, SAME, OTHER, 0.0, 0.0
+    OTHER, OTHER, SAME, 0.0, 0.0
+    0.0, 0.0, 0.0, 1.0, 0.0
+    1.0, 1.0, 1.0, 0.0, 1.0
+]
+
+/// Gets everything ready that all bites need. Returns false if this Windows can't do it. This takes up to half a
+/// second, because Windows needs so long for the first lens.
+pub fn sharpen() -> bool needs { lmk.win.Win } {
+    if lmk.win.Win.lenses() == 0 { return false }
+    let name = lmk.win.wide(KIND)
+    let at = lmk.win.Win.keep(0x40, name.len() * 2)
+    let plain = lmk.win.Win.address_of(lmk.win.Win.library(lmk.win.wide("user32.dll").view_of()), std.bytes.of_str("DefWindowProcW\0").view_of())
+    if at == 0 || plain == 0 { return false }
+    lmk.win.Win.write_text(at, name.view_of(), name.len() * 2)
+    if lmk.win.Win.register(lmk.win.Class { run: plain, program: lmk.win.Win.program(0), brush: lmk.win.Win.brush(0x001F0A8E), name: at }) == 0 { return false }
+    // The first one is far outside the screen, where nobody sees it.
+    let (cover, lens) = pair()
+    if lens == 0 { return false }
+    let _ = lmk.win.Win.place(cover, 0, -9000, -9000, 1, 1, 0x54)
+    let msg = lmk.win.Msg {}
+    while lmk.win.Win.peek(mut msg, lens, 0xF, 0xF, 1) != 0 { let _ = lmk.win.Win.dispatch(msg) }
+    let _ = lmk.win.Win.destroy(cover)
+    true
+}
+
+/// A red window that lets clicks through, and the lens in it. Nobody sees them yet.
+fn pair() -> (u64, u64) needs { lmk.win.Win } {
+    let program = lmk.win.Win.program(0)
+    // Clicks go through it, it is not on the taskbar, and it never takes the keyboard.
+    let cover = lmk.win.Win.create(0x080800A0, lmk.win.wide(KIND).view_of(), lmk.win.wide(KIND).view_of(), 0x82000000, 0, 0, 1, 1, 0, 0, program, 0)
+    let lens = lmk.win.Win.create(0, lmk.win.wide("Magnifier").view_of(), lmk.win.wide("").view_of(), 0x50000000, 0, 0, 1, 1, cover, 0, program, 0)
+    if lens != 0 && lmk.win.Win.lens_colours(lens, COLOURS) != 0 && lmk.win.Win.solid(cover, 0, 255, 2) != 0 { return (cover, lens) }
+    let _ = lmk.win.Win.destroy(cover)
+    (0, 0)
+}
+
+/// His teeth are in `window`, at (x, y) from its top left corner. `mine` are the windows that must not
+/// appear in its dark copy.
+pub fn Bitten.new(window: u64, x: i64, y: i64, z: i64, screen: u64, mine: Vec<u64>, mut rng: std.rand.Rng) -> Option<Bitten> needs { lmk.win.Win } {
+    let (cover, lens) = pair()
+    if lens == 0 { return .None }
+    let holes = lmk.glass.Glass.new(screen, "$KIND (holes)", false)
+    let out = mine.clone()
+    out.push(holes.window)
+    let _ = lmk.win.Win.lens_without(lens, 0, out.len().to_i32(), out.view_of())
+    .Some(Bitten { window, cover, lens, holes, place: lmk.win.Rect {}, x, y, z, rng: std.rand.seeded(rng.next()) })
+}
+
+/// You clicked on the holes. The light comes back the way the dark came.
+pub fn Bitten.heal(mut b: Bitten) needs { lmk.win.Win } {
+    if b.stage is .Healing { return }
+    b.t = std.f64.min(b.t, LONGEST)
+    b.stage = .Healing
+    b.holes.show(false)
+}
+
+/// Takes everything away that lies on the window.
+pub fn Bitten.close(b: Bitten) needs { lmk.win.Win } { let _ = lmk.win.Win.destroy(b.cover); b.holes.close() }
+
+/// Lets `dt` seconds pass. `hide` is for a film or a game that fills the screen. `fresh` says whether the lens looks
+/// again, which takes until the screen shows its next picture.
+pub fn Bitten.step(mut b: Bitten, dt: f64, hide: bool, fresh: bool) -> News needs { lmk.win.Win } {
+    let there = lmk.win.Win.exists(b.window) != 0
+    // It is open, but you can't see it. A program that no longer answers gets replaced by a picture of itself.
+    let away = there && (lmk.win.Win.minimised(b.window) != 0 || lmk.desk.cloaked(b.window) || lmk.win.Win.hung(b.window) != 0)
+    if away || !there || lmk.win.Win.visible(b.window) == 0 {
+        b.missing += dt
+        // Windows lets a closed window fade away. The dark copy still covers it until you take it off.
+        if !away { return if b.missing < 0.6 { .Closed } else { .Healed } }
+        b.show(false)
+        return .Nothing
+    }
+    b.missing = 0.0
+    b.follow()
+    let full = b.stage is .Dark
+    if !full {
+        let high = (b.place.b - b.place.t).to_f64()
+        // A tall window takes longer, or the dark would rush.
+        let pace = dt / std.f64.clamp(std.f64.sqrt(high / 115.0 / b.z.to_f64()), 1.0, 1.6)
+        b.t += if b.stage is .Healing { -2.2 * pace } else { pace }
+        if b.t <= 0.0 { return .Healed }
+    }
+    let begun = full || b.spread()
+    b.show(begun && !hide)
+    if b.shown { b.stack(); if fresh { let _ = lmk.win.Win.repaint(b.lens, 0, 0) } }
+    .Nothing
+}
+
+/// Keeps everything on the window while it moves or changes its size.
+fn Bitten.follow(mut b: Bitten) needs { lmk.win.Win } {
+    let now = lmk.win.Rect {}
+    if lmk.win.Win.bounds(b.window, 9, mut now, 16) != 0 || now == b.place { return }
+    let w = now.r - now.l
+    let h = now.b - now.t
+    if w != b.place.r - b.place.l || h != b.place.b - b.place.t {
+        let _ = lmk.win.Win.place(b.lens, 0, 0, 0, w, h, 0x14)
+        b.drips = drips(w.to_i64(), b.z, mut b.rng)
+    }
+    b.place = now
+    let _ = lmk.win.Win.place(b.cover, 0, now.l, now.t, w, h, 0x14)
+    let _ = lmk.win.Win.lens_over(b.lens, now)
+    let x = std.num.clamp(b.x, 8 * b.z, std.num.max(w.to_i64() - 8 * b.z, 8 * b.z))
+    let y = std.num.clamp(b.y, 4 * b.z, std.num.max(h.to_i64() - 8 * b.z, 4 * b.z))
+    b.holes.put(lmk.paint.holes(b.z), now.l.to_i64() + x - 7 * b.z, now.t.to_i64() + y - 4 * b.z)
+}
+
+/// Gives the dark the shape it has now. Returns false if there is nothing to see yet.
+fn Bitten.spread(mut b: Bitten) -> bool needs { lmk.win.Win } {
+    let w = (b.place.r - b.place.l).to_i64()
+    let h = (b.place.b - b.place.t).to_i64()
+    let f = flow(b.drips, w, h, std.num.clamp(b.x, 0, w), std.num.clamp(b.y, 0, h), b.t, b.z)
+    if f.done && b.stage is .Spreading {
+        b.stage = .Dark
+        let _ = lmk.win.Win.shape(b.lens, 0, 1)
+        let _ = lmk.win.Win.shape(b.cover, 0, 1)
+        return true
+    }
+    if f.dark.len() == 0 { return false }
+    // Windows keeps the shapes and throws them away later.
+    let _ = lmk.win.Win.shape(b.cover, lmk.win.Win.outline(f.wet.view_of(), (f.wet.len() / 2).to_i32(), 2), 1)
+    let _ = lmk.win.Win.shape(b.lens, lmk.win.Win.outline(f.dark.view_of(), (f.dark.len() / 2).to_i32(), 2), 1)
+    true
+}
+
+fn Bitten.show(mut b: Bitten, on: bool) needs { lmk.win.Win } {
+    if on != b.shown {
+        b.shown = on
+        if on { b.stack() }
+        let _ = lmk.win.Win.show(b.cover, if on { 4 } else { 0 })
+    }
+    b.holes.show(on && !(b.stage is .Healing))
+}
+
+/// Puts the cover right over its window and the holes right over the cover, so that other windows still
+/// lie on top of all of it.
+fn Bitten.stack(b: Bitten) needs { lmk.win.Win } {
+    let above = lmk.win.Win.next(b.window, ABOVE)
+    if above == b.cover && lmk.win.Win.next(b.cover, ABOVE) == b.holes.window { return }
+    while above != 0 && (above == b.cover || above == b.holes.window) { above = lmk.win.Win.next(above, ABOVE) }
+    b.holes.lift(above)
+    let _ = lmk.win.Win.place(b.cover, b.holes.window, 0, 0, 0, 0, 0x13)
+}
+/// Asks for the window that lies on top of another one.
+const ABOVE: u32 = 3
+/// After this many seconds the dark is everywhere, if the window is small.
+const LONGEST: f64 = 2.3
